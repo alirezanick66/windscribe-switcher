@@ -1,0 +1,376 @@
+"""Unit tests for windscribe-switcher (accounts.txt, parser, process check, and switching engine)."""
+
+from __future__ import annotations
+
+import logging
+import os
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Optional
+
+from windscribe_switcher.config import Settings, Storage, parse_accounts_text
+from windscribe_switcher.engine import FailoverEngine, evaluate_status
+from windscribe_switcher.parser import (
+    classify_error_text,
+    extract_connect_candidates,
+    parse_data_usage,
+    parse_status_output,
+)
+from windscribe_switcher.scheduler import build_task_xml
+from windscribe_switcher.windscribe import CommandResult, is_process_running
+
+
+class FakeNotifier:
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, str]] = []
+
+    def send(self, title: str, message: str) -> bool:
+        self.sent.append((title, message))
+        return True
+
+
+class FakeWindscribeCLI:
+    def __init__(
+        self,
+        statuses: list[tuple[CommandResult, str]],
+        login_results: Optional[dict[str, CommandResult]] = None,
+        connect_results: Optional[dict[str, CommandResult]] = None,
+        app_running: bool = True,
+    ) -> None:
+        self._statuses = list(statuses)
+        self._status_idx = 0
+        self.login_results = login_results or {}
+        self.connect_results = connect_results or {}
+        self.app_running = app_running
+        self.calls: list[tuple] = []
+
+    def is_app_running(self) -> bool:
+        return self.app_running
+
+    def status(self):
+        self.calls.append(("status",))
+        idx = min(self._status_idx, len(self._statuses) - 1)
+        self._status_idx += 1
+        res, raw = self._statuses[idx]
+        if not res.ok and not raw.strip():
+            return res, None
+        return res, parse_status_output(raw)
+
+    def logout(self, keep_firewall: bool = False) -> CommandResult:
+        self.calls.append(("logout", keep_firewall))
+        return CommandResult(0, "Logged out", "")
+
+    def login(self, username: str, password: str, **kwargs) -> CommandResult:
+        self.calls.append(("login", username, "***"))
+        return self.login_results.get(username, CommandResult(0, "Logged in", ""))
+
+    def connect(self, location: Optional[str] = None, protocol: Optional[str] = None, timeout: int = 60) -> CommandResult:
+        self.calls.append(("connect", location, protocol))
+        key = location or ""
+        return self.connect_results.get(key, CommandResult(0, f"Connected to {key}", ""))
+
+
+class AccountsFileTests(unittest.TestCase):
+    def test_parse_accounts_text_comments_colons_and_dedup(self) -> None:
+        raw = """\
+# comment line
+   
+user1:pass:with:colons
+# disabled_user:secret
+user2:simplepass
+user1:duplicate_ignored
+invalid_line_no_colon
+"""
+        accs = parse_accounts_text(raw)
+        self.assertEqual(len(accs), 2)
+        self.assertEqual(accs[0].username, "user1")
+        self.assertEqual(accs[0].password, "pass:with:colons")
+        self.assertEqual(accs[1].username, "user2")
+        self.assertEqual(accs[1].password, "simplepass")
+
+
+class ParserTests(unittest.TestCase):
+    def test_parse_real_windows_status(self) -> None:
+        sample = """\
+Login:       Logged in
+Connection:  Connected to Frankfurt - Sausage Party
+Protocol:    IKEv2:500
+IP:          185.104.184.134 (VPN)
+Firewall:    Off
+Data usage:  4.46 GB / 10.00 GB
+Internet:    Available
+"""
+        st = parse_status_output(sample)
+        self.assertTrue(st.is_logged_in)
+        self.assertTrue(st.is_connected)
+        self.assertFalse(st.firewall_enabled)
+        self.assertEqual(st.connected_location_raw, "Frankfurt - Sausage Party")
+        self.assertEqual(extract_connect_candidates(st.connected_location_raw), ["Sausage Party", "Frankfurt"])
+        self.assertIsNotNone(st.data_usage)
+        assert st.data_usage is not None
+        self.assertAlmostEqual(st.data_usage.percent_used or 0.0, 44.6, places=1)
+
+    def test_parse_unlimited_data(self) -> None:
+        usage = parse_data_usage("1.20 GB / Unlimited")
+        assert usage is not None
+        self.assertTrue(usage.unlimited)
+        self.assertIsNone(usage.percent_used)
+
+    def test_classify_errors(self) -> None:
+        self.assertEqual(classify_error_text("Error: You are out of data"), "out_of_data")
+        self.assertEqual(classify_error_text("CAPTCHA verification required"), "captcha_required")
+        self.assertEqual(
+            classify_error_text("Logging in\nwindscribe-cli login timed out (possible CAPTCHA puzzle waiting in Windscribe GUI)"),
+            "captcha_required",
+        )
+        self.assertEqual(classify_error_text("Windscribe CLI is already running"), "transient_cli")
+        self.assertEqual(classify_error_text("SSL error"), "network_error")
+        self.assertEqual(classify_error_text("Error: No API connectivity"), "network_error")
+        self.assertEqual(classify_error_text("The username or password is incorrect."), "account_error")
+
+
+class EngineTests(unittest.TestCase):
+    def _null_logger(self) -> logging.Logger:
+        logger = logging.getLogger("windscribe_switcher.test")
+        logger.handlers.clear()
+        logger.addHandler(logging.NullHandler())
+        logger.propagate = False
+        return logger
+
+    def _make_storage(self, tmpdir: str, accounts_lines: str = "user1:pass1234\nuser2:pass5678\n") -> Storage:
+        storage = Storage(data_dir=Path(tmpdir))
+        storage.accounts_path.write_text(accounts_lines, encoding="utf-8")
+        storage.save_settings(Settings(threshold_percent=95.0, protocol="", recheck_delay_seconds=0))
+        return storage
+
+    def test_healthy_account_does_not_switch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = self._make_storage(tmp)
+            ok_status = """\
+Login:       Logged in
+Connection:  Connected to Frankfurt - Sausage Party
+Firewall:    Off
+Data usage:  4.46 GB / 10.00 GB
+Internet:    Available
+"""
+            cli = FakeWindscribeCLI([(CommandResult(0, ok_status, ""), ok_status)])
+            notifier = FakeNotifier()
+            engine = FailoverEngine(
+                storage=storage,
+                cli=cli,
+                notifier=notifier,
+                logger=self._null_logger(),
+                sleep_fn=lambda _: None,
+            )
+            outcome = engine.run_check()
+            self.assertEqual(outcome.action, "ok")
+            self.assertEqual(len(notifier.sent), 0)
+            self.assertEqual([c[0] for c in cli.calls], ["status"])
+
+    def test_data_quota_triggers_failover_and_preserves_firewall_and_location(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = self._make_storage(tmp)
+            low_data_status = """\
+Login:       Logged in
+Connection:  Connected to Frankfurt - Sausage Party
+Firewall:    On
+Data usage:  9.85 GB / 10.00 GB
+Internet:    Available
+"""
+            backup_status = """\
+Login:       Logged in
+Connection:  Disconnected
+Firewall:    On
+Data usage:  0.50 GB / 10.00 GB
+Internet:    Available
+"""
+            connected_status = """\
+Login:       Logged in
+Connection:  Connected to Frankfurt - Sausage Party
+Firewall:    On
+Data usage:  0.50 GB / 10.00 GB
+Internet:    Available
+"""
+            cli = FakeWindscribeCLI(
+                [
+                    (CommandResult(0, low_data_status, ""), low_data_status),
+                    (CommandResult(0, backup_status, ""), backup_status),
+                    (CommandResult(0, connected_status, ""), connected_status),
+                ]
+            )
+            notifier = FakeNotifier()
+            engine = FailoverEngine(
+                storage=storage,
+                cli=cli,
+                notifier=notifier,
+                logger=self._null_logger(),
+                sleep_fn=lambda _: None,
+            )
+            outcome = engine.run_check()
+            self.assertEqual(outcome.action, "switched")
+            self.assertEqual(outcome.from_account, "user1")
+            self.assertEqual(outcome.to_account, "user2")
+            self.assertIn(("logout", True), cli.calls)
+            self.assertIn(("login", "user2", "***"), cli.calls)
+            self.assertIn(("connect", "Sausage Party", None), cli.calls)
+            self.assertEqual(len(notifier.sent), 1)
+            reloaded = storage.load_state()
+            self.assertEqual(reloaded.active_account, "user2")
+            self.assertIn("user1", reloaded.failed_accounts)
+
+    def test_account_error_switches_and_skips_captcha_candidate(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = self._make_storage(tmp, "user1:p1\nuser2:p2\nuser3:p3\n")
+            err_status = "Login:       Error: Account disabled\nFirewall:    Off\nInternet:    Available\n"
+            ok_backup = "Login:       Logged in\nConnection:  Disconnected\nData usage:  1.00 GB / 10.00 GB\nInternet:    Available\n"
+            cli = FakeWindscribeCLI(
+                statuses=[
+                    (CommandResult(0, err_status, ""), err_status),
+                    (CommandResult(0, ok_backup, ""), ok_backup),
+                    (CommandResult(0, ok_backup, ""), ok_backup),
+                ],
+                login_results={
+                    "user2": CommandResult(1, "", "Error: CAPTCHA required for login"),
+                    "user3": CommandResult(0, "Logged in", ""),
+                },
+            )
+            notifier = FakeNotifier()
+            engine = FailoverEngine(
+                storage=storage,
+                cli=cli,
+                notifier=notifier,
+                logger=self._null_logger(),
+                sleep_fn=lambda _: None,
+            )
+            outcome = engine.run_check()
+            self.assertEqual(outcome.action, "switched")
+            self.assertEqual(outcome.to_account, "user3")
+            state = storage.load_state()
+            self.assertTrue(state.failed_accounts["user2"].needs_manual_action)
+            self.assertEqual(len(notifier.sent), 2)
+
+    def test_cooldown_prevents_infinite_bounce_when_all_exhausted(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = self._make_storage(tmp)
+            now = datetime(2026, 12, 15, 12, 0, tzinfo=timezone.utc)
+            full_1 = "Login:       Logged in\nConnection:  Connected to Berlin\nData usage:  10.00 GB / 10.00 GB\nInternet:    Available\n"
+            full_2 = "Login:       Logged in\nConnection:  Disconnected\nData usage:  9.95 GB / 10.00 GB\nInternet:    Available\n"
+
+            cli = FakeWindscribeCLI(
+                [
+                    (CommandResult(0, full_1, ""), full_1),
+                    (CommandResult(0, full_2, ""), full_2),
+                ]
+            )
+            notifier = FakeNotifier()
+            engine = FailoverEngine(
+                storage=storage,
+                cli=cli,
+                notifier=notifier,
+                logger=self._null_logger(),
+                now_fn=lambda: now,
+                sleep_fn=lambda _: None,
+            )
+            out1 = engine.run_check()
+            self.assertEqual(out1.action, "failed")
+            self.assertEqual(len(notifier.sent), 1)
+
+            engine2 = FailoverEngine(
+                storage=storage,
+                cli=FakeWindscribeCLI([(CommandResult(0, full_1, ""), full_1)]),
+                notifier=notifier,
+                logger=self._null_logger(),
+                now_fn=lambda: now + timedelta(minutes=5),
+                sleep_fn=lambda _: None,
+            )
+            out2 = engine2.run_check()
+            self.assertEqual(out2.action, "failed")
+            self.assertEqual(len(notifier.sent), 1)
+
+    def test_evaluate_status_logged_out_flag(self) -> None:
+        st = parse_status_output("Login:       Logged out\nFirewall:    Off\nInternet:    Available\n")
+        self.assertTrue(evaluate_status(st, Settings(failover_on_logged_out=True)).should_switch)
+        self.assertFalse(evaluate_status(st, Settings(failover_on_logged_out=False)).should_switch)
+
+    def test_skips_without_calling_cli_when_app_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = self._make_storage(tmp)
+            cli = FakeWindscribeCLI([], app_running=False)
+            engine = FailoverEngine(
+                storage=storage,
+                cli=cli,
+                notifier=FakeNotifier(),
+                logger=self._null_logger(),
+                sleep_fn=lambda _: None,
+            )
+            outcome = engine.run_check()
+            self.assertEqual(outcome.action, "skipped")
+            self.assertEqual(cli.calls, [])
+
+    def test_ssl_and_api_errors_and_no_internet_do_not_logout_or_switch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = self._make_storage(tmp)
+            for raw in (
+                "Login:       Error: SSL error\nFirewall:    Off\nInternet:    Available\n",
+                "Login:       Error: No API connectivity\nFirewall:    Off\nInternet:    Available\n",
+                "Login:       Logged out\nFirewall:    Off\nInternet:    Unavailable\n",
+            ):
+                cli = FakeWindscribeCLI([(CommandResult(0, raw, ""), raw)])
+                engine = FailoverEngine(
+                    storage=storage,
+                    cli=cli,
+                    notifier=FakeNotifier(),
+                    logger=self._null_logger(),
+                    sleep_fn=lambda _: None,
+                )
+                outcome = engine.run_check()
+                self.assertEqual(outcome.action, "skipped")
+                self.assertEqual([c[0] for c in cli.calls], ["status"])
+                self.assertEqual(storage.load_state().failed_accounts, {})
+
+    def test_backup_login_api_error_does_not_poison_cooldown(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = self._make_storage(tmp)
+            out_of_data = "Login:       Logged in\nConnection:  Connected to Berlin\nData usage:  9.90 GB / 10.00 GB\nInternet:    Available\n"
+            cli = FakeWindscribeCLI(
+                statuses=[(CommandResult(0, out_of_data, ""), out_of_data)],
+                login_results={"user2": CommandResult(1, "", "Error: No API connectivity")},
+            )
+            engine = FailoverEngine(
+                storage=storage,
+                cli=cli,
+                notifier=FakeNotifier(),
+                logger=self._null_logger(),
+                sleep_fn=lambda _: None,
+            )
+            outcome = engine.run_check()
+            self.assertEqual(outcome.action, "skipped")
+            state = storage.load_state()
+            self.assertIn("user1", state.failed_accounts)
+            self.assertNotIn("user2", state.failed_accounts)
+
+
+class ProcessCheckTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "nt", "Windows process check only runs on Windows")
+    def test_process_check_windows(self) -> None:
+        self.assertTrue(is_process_running("explorer.exe"))
+        self.assertFalse(is_process_running("definitely_not_running_windscribe_xyz.exe"))
+
+
+class SchedulerXmlTests(unittest.TestCase):
+    def test_build_task_xml(self) -> None:
+        xml = build_task_xml(
+            interval_minutes=1,
+            python_exe=r"C:\Program Files\Python314\pythonw.exe",
+            working_dir=r"C:\Projects\windscribe-switcher",
+            user_id=r"PC\User",
+        )
+        self.assertIn("<Interval>PT1M</Interval>", xml)
+        self.assertIn("pythonw.exe", xml)
+        self.assertIn("-m windscribe_switcher check", xml)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,13 @@
+{
+  "threshold_percent": 95,
+  "protocol": "ikev2:500",
+  "location": "best",
+  "preserve_location": true,
+  "interval_minutes": 1,
+  "notifications": true,
+  "failover_on_logged_out": true,
+  "skip_when_app_not_running": true,
+  "data_cooldown_hours": 24,
+  "error_cooldown_hours": 6,
+  "windscribe_cli_path": "C:\\Program Files\\Windscribe\\windscribe-cli.exe"
+}

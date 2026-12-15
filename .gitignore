@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.venv/
+accounts.txt
+state.json
+*.log
+*.log.*
+*.lock
