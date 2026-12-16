@@ -1,6 +1,6 @@
 # Windscribe Switcher
 
-**English** | [فارسی](README.fa.md) | [简体中文](README.zh.md)
+**English** | [فارسی](README.fa.md) | [简体中文](README.zh.md) | [Русский](README.ru.md)
 
 [![CI](https://github.com/alirezanick66/windscribe-switcher/actions/workflows/ci.yml/badge.svg)](https://github.com/alirezanick66/windscribe-switcher/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/alirezanick66/windscribe-switcher)](https://github.com/alirezanick66/windscribe-switcher/releases) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6.svg)](#roadmap)
 
