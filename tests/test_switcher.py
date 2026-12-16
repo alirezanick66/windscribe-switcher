@@ -409,6 +409,47 @@ Internet:    Available
             self.assertEqual(state.failed_accounts["user2"].category, "captcha_required")
             self.assertTrue(state.failed_accounts["user2"].needs_manual_action)
 
+    def test_manual_switch_single_account_logs_in_when_active_unset_and_no_urgent_alarm_when_active(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = self._make_storage(tmp, "solo_user:p1\n")
+            connected = "Login:       Logged in\nConnection:  Connected to Frankfurt - Wurstchen\nData usage:  0 bytes / 10.00 GB\nInternet:    Available\n"
+            cli = FakeWindscribeCLI(
+                statuses=[
+                    (CommandResult(0, connected, ""), connected),
+                    (CommandResult(0, connected, ""), connected),
+                    (CommandResult(0, connected, ""), connected),
+                ]
+            )
+            notifier = FakeNotifier()
+            engine = FailoverEngine(
+                storage=storage,
+                cli=cli,
+                notifier=notifier,
+                logger=self._null_logger(),
+                sleep_fn=lambda _: None,
+            )
+            out1 = engine.manual_switch()
+            self.assertEqual(out1.action, "switched")
+            self.assertEqual(out1.to_account, "solo_user")
+            self.assertEqual(storage.load_state().active_account, "solo_user")
+            self.assertEqual(notifier.urgent_flags, [False])
+
+            # Second manual switch with no target when only 1 account exists and is already active:
+            # clear explanation and NO urgent full-screen alarm toast
+            cli2 = FakeWindscribeCLI(statuses=[(CommandResult(0, connected, ""), connected)])
+            notifier2 = FakeNotifier()
+            engine2 = FailoverEngine(
+                storage=storage,
+                cli=cli2,
+                notifier=notifier2,
+                logger=self._null_logger(),
+                sleep_fn=lambda _: None,
+            )
+            out2 = engine2.manual_switch()
+            self.assertEqual(out2.action, "failed")
+            self.assertIn("Only 1 account in accounts.txt", out2.message)
+            self.assertEqual(notifier2.sent, [])
+
 
 class NotifyScriptTests(unittest.TestCase):
     def test_urgent_and_normal_toast_script_format(self) -> None:
@@ -538,6 +579,30 @@ class MenuRenderTests(unittest.TestCase):
             self.assertEqual(mock_input.call_count, 2)
             printed = "\n".join(" ".join(str(a) for a in call.args) for call in mock_print.call_args_list)
             self.assertNotIn("Invalid selection", printed)
+
+    def test_menu_switch_picker_selects_account_next_and_cancel(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = Storage(Path(tmp))
+            storage.accounts_path.write_text("user1:p1\nuser2:p2\n", encoding="utf-8")
+            picked: list[Optional[str]] = []
+
+            def fake_switch(target: Optional[str] = None) -> int:
+                picked.append(target)
+                return 0
+
+            with (
+                mock.patch("sys.stdin.isatty", return_value=True),
+                mock.patch("windscribe_switcher.menu.enable_windows_ansi", return_value=True),
+                mock.patch("windscribe_switcher.menu._clear_screen"),
+                mock.patch("windscribe_switcher.menu._pause_for_enter"),
+                mock.patch("windscribe_switcher.menu.query_task_status", return_value=(False, "")),
+                mock.patch("windscribe_switcher.menu.WindscribeCLI.is_app_running", return_value=False),
+                mock.patch("builtins.input", side_effect=["4", "2", "4", "", "4", "0", "0"]),
+                mock.patch("builtins.print"),
+            ):
+                rc = run_interactive_menu(storage, handlers={"switch": fake_switch})
+            self.assertEqual(rc, 0)
+            self.assertEqual(picked, ["user2", None])
 
 
 class ProcessCheckTests(unittest.TestCase):

@@ -356,20 +356,24 @@ class FailoverEngine:
         if target_username and not any(a.username == target_username for a in self.accounts):
             return EngineOutcome(action="failed", message=f"Account '{target_username}' not found in accounts.txt.")
 
+        effective_target = target_username
+        if effective_target is None and self.state.active_account is None and len(self.accounts) == 1:
+            effective_target = self.accounts[0].username
+
         _, status = self.cli.status()
         if status is not None:
             self._touch_last_check()
 
         if dry_run:
-            exclude = set() if target_username else {self._active_username() or ""}
-            candidates = self._ordered_candidates(exclude=exclude, target_username=target_username)
-            if not candidates and target_username:
-                candidates = [a for a in self.accounts if a.username == target_username]
+            exclude = set() if effective_target else {self._active_username() or ""}
+            candidates = self._ordered_candidates(exclude=exclude, target_username=effective_target)
+            if not candidates and effective_target:
+                candidates = [a for a in self.accounts if a.username == effective_target]
             next_user = candidates[0].username if candidates else "(none available)"
             return EngineOutcome(
                 action="dry_run",
-                message=f"[DRY RUN] Would manually switch from '{self._active_username()}' to '{next_user}'.",
-                from_account=self._active_username(),
+                message=f"[DRY RUN] Would manually switch from '{self.state.active_account or self._active_username()}' to '{next_user}'.",
+                from_account=self.state.active_account or self._active_username(),
                 to_account=candidates[0].username if candidates else None,
                 reason="Manual switch",
             )
@@ -379,7 +383,7 @@ class FailoverEngine:
             trigger_category="manual",
             trigger_reason="Manual switch",
             mark_current_failed=False,
-            target_username=target_username,
+            target_username=effective_target,
         )
 
     def _perform_failover(
@@ -402,15 +406,24 @@ class FailoverEngine:
         exclude = set() if target_username else ({current} if current else set())
         candidates = self._ordered_candidates(exclude=exclude, target_username=target_username)
         if not candidates:
-            msg = f"No eligible backup account available! Trigger: {trigger_reason}"
-            self.logger.error(msg)
-            self._notify_once(
-                "all_failed",
-                "Windscribe Switcher: Action Required",
-                f"All backup accounts are exhausted or in cooldown. ({trigger_reason})",
-                cooldown_minutes=60,
-                urgent=True,
-            )
+            if len(self.accounts) == 1 and current == self.accounts[0].username and not target_username:
+                msg = (
+                    f"Only 1 account in accounts.txt ('{current}' is already active). "
+                    "Add another account to switch."
+                )
+            else:
+                msg = f"No eligible backup account available! Trigger: {trigger_reason}"
+            if trigger_category == "manual":
+                self.logger.warning(msg)
+            else:
+                self.logger.error(msg)
+                self._notify_once(
+                    "all_failed",
+                    "Windscribe Switcher: Action Required",
+                    f"All backup accounts are exhausted or in cooldown. ({trigger_reason})",
+                    cooldown_minutes=60,
+                    urgent=True,
+                )
             self.storage.save_state(self.state)
             return EngineOutcome(
                 action="failed",
@@ -490,12 +503,17 @@ class FailoverEngine:
                         self.cli.logout(keep_firewall=keep_firewall)
                         continue
 
+            from_account = (
+                self.state.active_account
+                if self.state.active_account is not None
+                else (None if current == candidate.username else current)
+            )
             self.state.active_account = candidate.username
             self.state.failed_accounts.pop(candidate.username, None)
             self.state.notified_keys.pop("all_failed", None)
             self.state.last_switch = {
                 "timestamp": iso_format(self._now()),
-                "from": current,
+                "from": from_account,
                 "to": candidate.username,
                 "category": trigger_category,
                 "reason": trigger_reason,
@@ -506,7 +524,10 @@ class FailoverEngine:
                 connect_note = self._reconnect(prev_location)
 
             self.storage.save_state(self.state)
-            summary = f"Switched from '{current}' to '{candidate.username}' ({trigger_reason})."
+            if from_account and from_account != candidate.username:
+                summary = f"Switched from '{from_account}' to '{candidate.username}' ({trigger_reason})."
+            else:
+                summary = f"Switched to '{candidate.username}' ({trigger_reason})."
             if connect_note:
                 summary += f" {connect_note}"
             self.logger.info(summary)
@@ -517,20 +538,21 @@ class FailoverEngine:
             return EngineOutcome(
                 action="switched",
                 message=summary,
-                from_account=current,
+                from_account=from_account,
                 to_account=candidate.username,
                 reason=trigger_reason,
             )
 
         msg = "Failover failed for all candidate accounts: " + " | ".join(errors)
         self.logger.error(msg)
-        self._notify_once(
-            "all_failed",
-            "Windscribe Switcher Failed",
-            "Could not switch to any backup account. Check switcher.log for details.",
-            cooldown_minutes=60,
-            urgent=True,
-        )
+        if trigger_category != "manual":
+            self._notify_once(
+                "all_failed",
+                "Windscribe Switcher Failed",
+                "Could not switch to any backup account. Check switcher.log for details.",
+                cooldown_minutes=60,
+                urgent=True,
+            )
         self.storage.save_state(self.state)
         return EngineOutcome(
             action="failed",

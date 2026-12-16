@@ -194,8 +194,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                 "install-task": lambda: _run_install_task(storage, DEFAULT_TASK_NAME, None),
                 "status": lambda: cmd_status(argparse.Namespace(), storage),
                 "uninstall-task": lambda: _run_uninstall_task(DEFAULT_TASK_NAME),
-                "switch": lambda: cmd_switch(
-                    argparse.Namespace(username=None, dry_run=False, verbose=args.verbose),
+                "switch": lambda target=None: cmd_switch(
+                    argparse.Namespace(username=target, dry_run=False, verbose=args.verbose),
                     storage,
                 ),
                 "logs": lambda: cmd_logs(argparse.Namespace(lines=30), storage),

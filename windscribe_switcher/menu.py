@@ -269,10 +269,58 @@ def _pause_for_enter() -> None:
         pass
 
 
+def _prompt_switch_target(
+    accounts: list[Account],
+    state: AppState,
+    now: Optional[datetime] = None,
+) -> tuple[bool, Optional[str]]:
+    """Prompt the user to pick a target account (or Enter for next available).
+
+    Returns `(should_run, target_username)`.
+    """
+    current_time = now or datetime.now(timezone.utc)
+    print(f"{_WHITE}{_BOLD}Switch Account:{_RESET}")
+    print(f"  {_CYAN}[Enter]{_RESET} Next available account")
+    for idx, acc in enumerate(accounts, start=1):
+        tag = ""
+        if state.active_account == acc.username:
+            tag = f" {_GREEN}(ACTIVE){_RESET}"
+        else:
+            cd = state.failed_accounts.get(acc.username)
+            if cd is not None and _is_cooldown_active(cd.retry_after, current_time):
+                tag = f" {_YELLOW}(COOLDOWN){_RESET}"
+        print(f"  {_CYAN}[{idx}]{_RESET} {acc.username}{tag}")
+    print(f"  {_GRAY}[0] Cancel{_RESET}")
+
+    try:
+        pick = input(f"\n{_CYAN}{_BOLD}>{_RESET} Pick account {_GRAY}[Enter / 1-{len(accounts)} / username / 0]{_RESET}: ").strip()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return False, None
+
+    if pick == "":
+        return True, None
+    if pick.lower() in ("0", "c", "cancel", "q"):
+        return False, None
+    if pick.isdigit():
+        num = int(pick)
+        if 1 <= num <= len(accounts):
+            return True, accounts[num - 1].username
+        print(f"{_YELLOW}Invalid account number '{pick}'.{_RESET}")
+        _pause_for_enter()
+        return False, None
+    for acc in accounts:
+        if acc.username == pick:
+            return True, acc.username
+    print(f"{_YELLOW}Account '{pick}' not found in accounts.txt.{_RESET}")
+    _pause_for_enter()
+    return False, None
+
+
 def run_interactive_menu(
     storage: Storage,
     *,
-    handlers: dict[str, Callable[[], int]],
+    handlers: dict[str, Callable[..., int]],
 ) -> int:
     """Run the interactive Modern Card dashboard loop."""
     if sys.stdin is None or not hasattr(sys.stdin, "isatty") or not sys.stdin.isatty():
@@ -340,9 +388,13 @@ def run_interactive_menu(
                     f"{_YELLOW}! accounts.txt is empty.{_RESET}\n"
                     f"Please open {storage.accounts_path} and add your username:password lines first."
                 )
+                _pause_for_enter()
             else:
-                handlers["switch"]()
-            _pause_for_enter()
+                should_run, target = _prompt_switch_target(accounts, state)
+                if should_run:
+                    print()
+                    handlers["switch"](target)
+                    _pause_for_enter()
         elif choice == "5":
             handlers["logs"]()
             _pause_for_enter()
