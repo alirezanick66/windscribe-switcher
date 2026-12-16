@@ -9,6 +9,8 @@ Portable Windows tool for **automatically switching between multiple Windscribe 
 > [!NOTE]
 > Unofficial open-source community tool — not affiliated with or endorsed by Windscribe.
 
+![ws-switcher.exe interactive menu preview](docs/menu-preview.svg)
+
 ---
 
 ## Features
@@ -40,9 +42,7 @@ username3:password3
 
 3. Double-click **`ws-switcher.exe`** and press **`1`** to install the silent 1-minute background check *(or run `.\ws-switcher.exe install-task` in PowerShell)*.
 
-Done! Double-click `ws-switcher.exe` anytime to open the interactive menu:
-
-![ws-switcher.exe interactive menu preview](docs/menu-preview.svg)
+Done! Double-click `ws-switcher.exe` anytime to open the interactive menu.
 
 ## Configuration (`settings.json`)
 

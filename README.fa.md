@@ -9,6 +9,8 @@
 > [!NOTE]
 > ابزار غیررسمی و متن‌باز — بدون وابستگی به شرکت Windscribe.
 
+![پیش‌نمایش منوی تعاملی ws-switcher.exe](docs/menu-preview.svg)
+
 ---
 
 ## امکانات
@@ -40,9 +42,7 @@ username3:password3
 
 3. روی **`ws-switcher.exe`** دبل‌کلیک کنید و عدد **`1`** را بزنید تا زمان‌بندی بی‌صدا (هر ۱ دقیقه) فعال شود *(یا در PowerShell دستور `.\ws-switcher.exe install-task` را اجرا کنید)*.
 
-تمام! هر زمان می‌توانید با دبل‌کلیک روی `ws-switcher.exe` منوی تعاملی را باز کنید:
-
-![پیش‌نمایش منوی تعاملی ws-switcher.exe](docs/menu-preview.svg)
+تمام! هر زمان می‌توانید با دبل‌کلیک روی `ws-switcher.exe` منوی تعاملی را باز کنید.
 
 ## تنظیمات (`settings.json`)
 

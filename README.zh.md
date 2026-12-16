@@ -9,6 +9,8 @@
 > [!NOTE]
 > 非官方开源工具 —— 与 Windscribe 官方无任何隶属关系。
 
+![ws-switcher.exe 交互式菜单预览](docs/menu-preview.svg)
+
 ---
 
 ## 功能特性
@@ -40,9 +42,7 @@ username3:password3
 
 3. 双击 **`ws-switcher.exe`** 并按 **`1`** 安装每 1 分钟的静默后台任务 *(或在 PowerShell 中运行 `.\ws-switcher.exe install-task`)*。
 
-完成！随时双击 `ws-switcher.exe` 打开交互式菜单：
-
-![ws-switcher.exe 交互式菜单预览](docs/menu-preview.svg)
+完成！随时双击 `ws-switcher.exe` 打开交互式菜单。
 
 ## 配置说明（`settings.json`）
 
