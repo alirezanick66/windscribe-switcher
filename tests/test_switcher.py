@@ -678,6 +678,24 @@ class MenuRenderTests(unittest.TestCase):
                 run_settings_menu(storage, fake_cli)
             self.assertEqual(storage.load_settings().protocol, "ikev2:500")
 
+    def test_menu_check_update_press_1_opens_browser_and_enter_returns(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = Storage(Path(tmp))
+            release_url = "https://github.com/alirezanick66/windscribe-switcher/releases/tag/v1.0.0"
+            with (
+                mock.patch("sys.stdin.isatty", return_value=True),
+                mock.patch("windscribe_switcher.menu.enable_windows_ansi", return_value=True),
+                mock.patch("windscribe_switcher.menu._clear_screen"),
+                mock.patch("windscribe_switcher.menu.query_task_status", return_value=(False, "")),
+                mock.patch("windscribe_switcher.menu.WindscribeCLI.is_app_running", return_value=False),
+                mock.patch("windscribe_switcher.menu.webbrowser.open") as mock_open,
+                mock.patch("builtins.input", side_effect=["6", "1", "6", "", "0"]),
+                mock.patch("builtins.print"),
+            ):
+                rc = run_interactive_menu(storage, handlers={"check-update": lambda: release_url})
+            self.assertEqual(rc, 0)
+            mock_open.assert_called_once_with(release_url)
+
 
 class ProcessCheckTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "nt", "Windows process check only runs on Windows")

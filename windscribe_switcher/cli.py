@@ -127,19 +127,26 @@ def cmd_test_notify(args: argparse.Namespace, storage: Storage) -> int:
     return 0 if ok else 1
 
 
-def cmd_check_update() -> int:
+def run_check_update() -> tuple[int, str]:
+    releases_url = f"https://github.com/{GITHUB_REPO}/releases"
     print(f"Current version : v{__version__}")
     release = fetch_latest_release(repo=GITHUB_REPO)
     if release is None:
-        print(f"Could not check for updates right now (offline or no public releases yet).")
-        print(f"Releases page   : https://github.com/{GITHUB_REPO}/releases")
-        return 0
+        print("Could not check for updates right now (offline or no public releases yet).")
+        print(f"Releases page   : {releases_url}")
+        return 0, releases_url
     print(f"Latest release  : {release.tag}")
     if is_newer_version(release.version, __version__):
         print(f"Update available! Download in your browser:\n  {release.url}")
-    else:
-        print("You are up to date.")
-    return 0
+        return 0, release.url
+    print("You are up to date.")
+    print(f"Releases page   : {release.url or releases_url}")
+    return 0, (release.url or releases_url)
+
+
+def cmd_check_update() -> int:
+    rc, _ = run_check_update()
+    return rc
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -199,7 +206,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                     storage,
                 ),
                 "logs": lambda: cmd_logs(argparse.Namespace(lines=30), storage),
-                "check-update": cmd_check_update,
+                "check-update": lambda: run_check_update()[1],
                 "test-notify": lambda: cmd_test_notify(argparse.Namespace(urgent=True), storage),
             },
         )

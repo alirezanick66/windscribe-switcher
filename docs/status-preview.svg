@@ -27,7 +27,7 @@
   <g font-family="'Cascadia Mono', 'Consolas', 'Courier New', monospace" font-size="12.5" xml:space="preserve">
     <text x="38" y="82" fill="#8b949e">C:\Apps\windscribe-switcher&gt;<tspan fill="#f0f6fc">ws-switcher.exe status</tspan></text>
 
-    <text x="38" y="106" fill="#58a6ff" font-weight="bold">=== Windscribe Switcher v1.0.0 ===</text>
+    <text x="38" y="106" fill="#58a6ff" font-weight="bold">=== Windscribe Switcher v1.1.0 ===</text>
     <text x="38" y="125" fill="#e6edf3">Folder         : C:\Apps\windscribe-switcher</text>
     <text x="38" y="144" fill="#e6edf3">Active account : <tspan fill="#3fb950">alex_backup</tspan></text>
     <text x="38" y="163" fill="#e6edf3">Threshold      : &gt;= 95% data used | Protocol: ikev2:500</text>

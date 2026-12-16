@@ -6,10 +6,11 @@ import ctypes
 import os
 import re
 import sys
+import webbrowser
 from datetime import datetime, timezone
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
-from . import __version__
+from . import GITHUB_REPO, __version__
 from .config import Account, AppState, Settings, Storage
 from .parser import WindscribeStatus, extract_connect_candidates
 from .scheduler import DEFAULT_TASK_NAME, query_task_status
@@ -314,6 +315,21 @@ def _pause_for_enter() -> None:
         input(f"\n{_GRAY}Press Enter to return to menu...{_RESET}")
     except (EOFError, KeyboardInterrupt):
         pass
+
+
+def _pause_with_open_url(url: str) -> None:
+    print(f"\n  {_CYAN}{_BOLD}[1]{_RESET} {_WHITE}Open in browser{_RESET}")
+    try:
+        ans = input(f"{_GRAY}Press Enter to return to menu...{_RESET} ").strip()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return
+    if ans == "1":
+        try:
+            webbrowser.open(url)
+        except Exception as exc:
+            print(f"{_YELLOW}Could not open browser:{_RESET} {exc}")
+            _pause_for_enter()
 
 
 def _prompt_switch_target(
@@ -697,7 +713,7 @@ def run_settings_menu(storage: Storage, cli: WindscribeCLI) -> None:
 def run_interactive_menu(
     storage: Storage,
     *,
-    handlers: dict[str, Callable[..., int]],
+    handlers: dict[str, Callable[..., Any]],
 ) -> int:
     """Run the interactive Modern Card dashboard loop."""
     if sys.stdin is None or not hasattr(sys.stdin, "isatty") or not sys.stdin.isatty():
@@ -775,8 +791,9 @@ def run_interactive_menu(
             handlers["logs"]()
             _pause_for_enter()
         elif choice == "6":
-            handlers["check-update"]()
-            _pause_for_enter()
+            res = handlers["check-update"]()
+            target_url = res if isinstance(res, str) and res.startswith("http") else f"https://github.com/{GITHUB_REPO}/releases"
+            _pause_with_open_url(target_url)
         elif choice == "7":
             handlers["test-notify"]()
             _pause_for_enter()
