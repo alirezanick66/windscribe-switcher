@@ -293,7 +293,7 @@ class FailoverEngine:
             self.state.notified_keys.pop("all_failed", None)
             usage_str = status.data_usage.raw if status.data_usage else "n/a"
             msg = f"OK ({self.state.active_account}): {status.login} | {status.connection or 'No tunnel'} | Data: {usage_str}"
-            self.logger.info(msg)
+            self.logger.debug(msg)
             if not dry_run:
                 check_for_update_if_due(
                     settings=self.settings,

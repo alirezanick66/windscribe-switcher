@@ -36,8 +36,18 @@ jobs:
       - name: Build console and windowless executables
         shell: pwsh
         run: |
-          pyinstaller --onedir --console --name ws-switcher --noconfirm entrypoint.py
-          pyinstaller --onedir --noconsole --name ws-switcher-bg --noconfirm entrypoint.py
+          $excludes = @(
+            "--exclude-module", "tkinter",
+            "--exclude-module", "unittest",
+            "--exclude-module", "pydoc",
+            "--exclude-module", "doctest",
+            "--exclude-module", "sqlite3",
+            "--exclude-module", "xmlrpc",
+            "--exclude-module", "pdb",
+            "--exclude-module", "lib2to3"
+          )
+          pyinstaller --onedir --console --name ws-switcher --noconfirm @excludes entrypoint.py
+          pyinstaller --onedir --noconsole --name ws-switcher-bg --noconfirm @excludes entrypoint.py
 
           # Share the single _internal runtime directory across both executables
           Copy-Item "dist\ws-switcher-bg\ws-switcher-bg.exe" "dist\ws-switcher\ws-switcher-bg.exe"
