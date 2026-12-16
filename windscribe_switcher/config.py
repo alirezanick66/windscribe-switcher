@@ -5,13 +5,22 @@ from __future__ import annotations
 import json
 import logging
 import os
+import sys
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+def resolve_app_root() -> Path:
+    """Return project root in source mode, or the executable directory in frozen EXE mode."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent.parent
+
+
+PROJECT_ROOT = resolve_app_root()
 
 
 @dataclass
@@ -34,6 +43,8 @@ class Settings:
     recheck_delay_seconds: int = 5
     data_cooldown_hours: float = 24.0
     error_cooldown_hours: float = 6.0
+    check_updates: bool = True
+    update_check_interval_hours: float = 12.0
     windscribe_cli_path: str = r"C:\Program Files\Windscribe\windscribe-cli.exe"
 
     def to_dict(self) -> dict[str, Any]:
@@ -63,6 +74,8 @@ class AppState:
     consecutive_ipc_errors: int = 0
     failed_accounts: dict[str, FailedAccountInfo] = field(default_factory=dict)
     notified_keys: dict[str, str] = field(default_factory=dict)
+    last_update_check: Optional[str] = None
+    latest_known_version: Optional[str] = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -85,6 +98,8 @@ class AppState:
             consecutive_ipc_errors=int(data.get("consecutive_ipc_errors", 0)),
             failed_accounts=failed,
             notified_keys=dict(data.get("notified_keys") or {}),
+            last_update_check=data.get("last_update_check"),
+            latest_known_version=data.get("latest_known_version"),
         )
 
 

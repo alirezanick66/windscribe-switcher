@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from .config import PROJECT_ROOT
+from .config import resolve_app_root
 
 DEFAULT_TASK_NAME = "WindscribeSwitcher"
 _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -25,16 +25,30 @@ def resolve_pythonw_executable() -> str:
     return str(exe)
 
 
+def resolve_background_command() -> tuple[str, str]:
+    """Return (executable, arguments) for silent Task Scheduler execution.
+
+    In frozen EXE mode, prefers `ws-switcher-bg.exe` (windowless) next to the running EXE.
+    In Python source mode, uses `pythonw.exe -m windscribe_switcher check`.
+    """
+    if getattr(sys, "frozen", False):
+        exe_path = Path(sys.executable).resolve()
+        bg_exe = exe_path.with_name("ws-switcher-bg.exe")
+        target = bg_exe if bg_exe.is_file() else exe_path
+        return str(target), "check"
+    return resolve_pythonw_executable(), "-m windscribe_switcher check"
+
+
 def build_task_xml(
     *,
     interval_minutes: int,
-    python_exe: str,
+    command_exe: str,
     working_dir: str,
     user_id: str,
+    arguments: str = "-m windscribe_switcher check",
 ) -> str:
     """Build a Windows Task Scheduler 1.2 XML definition (UTF-16 compatible)."""
     start_boundary = (datetime.now() + timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%S")
-    args = "-m windscribe_switcher check"
 
     return f"""<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
@@ -84,8 +98,8 @@ def build_task_xml(
   </Settings>
   <Actions Context="Author">
     <Exec>
-      <Command>{escape(python_exe)}</Command>
-      <Arguments>{escape(args)}</Arguments>
+      <Command>{escape(command_exe)}</Command>
+      <Arguments>{escape(arguments)}</Arguments>
       <WorkingDirectory>{escape(working_dir)}</WorkingDirectory>
     </Exec>
   </Actions>
@@ -111,12 +125,13 @@ def install_task(
     if interval_minutes < 1 or interval_minutes > 1440:
         return False, "Interval must be between 1 and 1440 minutes."
 
-    python_exe = resolve_pythonw_executable()
-    working_dir = str(PROJECT_ROOT)
+    command_exe, arguments = resolve_background_command()
+    working_dir = str(resolve_app_root())
     user_id = _current_windows_user()
     xml_text = build_task_xml(
         interval_minutes=interval_minutes,
-        python_exe=python_exe,
+        command_exe=command_exe,
+        arguments=arguments,
         working_dir=working_dir,
         user_id=user_id,
     )
@@ -141,7 +156,8 @@ def install_task(
         )
         output = (proc.stdout + "\n" + proc.stderr).strip()
         if proc.returncode == 0:
-            return True, f"Scheduled task '{task_name}' installed (every {interval_minutes} min, silent via pythonw.exe)."
+            runner = Path(command_exe).name
+            return True, f"Scheduled task '{task_name}' installed (every {interval_minutes} min, silent via {runner})."
         return False, f"Failed to install scheduled task (exit {proc.returncode}): {output}"
     finally:
         if tmp_path and os.path.exists(tmp_path):

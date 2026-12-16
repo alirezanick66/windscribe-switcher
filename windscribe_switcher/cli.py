@@ -5,11 +5,12 @@ from __future__ import annotations
 import argparse
 from typing import Optional
 
-from . import __version__
+from . import GITHUB_REPO, __version__
 from .config import Storage
 from .engine import FailoverEngine
 from .notify import Notifier
 from .scheduler import DEFAULT_TASK_NAME, install_task, query_task_status, uninstall_task
+from .updater import fetch_latest_release, is_newer_version
 from .windscribe import WindscribeCLI
 
 
@@ -121,6 +122,21 @@ def cmd_test_notify(storage: Storage) -> int:
     return 0 if ok else 1
 
 
+def cmd_check_update() -> int:
+    print(f"Current version : v{__version__}")
+    release = fetch_latest_release(repo=GITHUB_REPO)
+    if release is None:
+        print(f"Could not check for updates right now (offline or no public releases yet).")
+        print(f"Releases page   : https://github.com/{GITHUB_REPO}/releases")
+        return 0
+    print(f"Latest release  : {release.tag}")
+    if is_newer_version(release.version, __version__):
+        print(f"Update available! Download in your browser:\n  {release.url}")
+    else:
+        print("You are up to date.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ws-switcher",
@@ -154,6 +170,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ut.add_argument("--task-name", type=str, default=DEFAULT_TASK_NAME, help="Task name")
 
     sub.add_parser("test-notify", help="Send a test Windows Toast notification")
+    sub.add_parser("check-update", help="Check GitHub Releases for a newer version (read-only)")
 
     return parser
 
@@ -176,6 +193,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         return cmd_logs(args, storage)
     if cmd == "test-notify":
         return cmd_test_notify(storage)
+    if cmd == "check-update":
+        return cmd_check_update()
     if cmd == "install-task":
         settings = storage.load_settings()
         interval = args.interval if args.interval is not None else settings.interval_minutes

@@ -1,0 +1,97 @@
+name: Release Windows Portable EXE
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller
+
+      - name: Build console and windowless executables
+        shell: pwsh
+        run: |
+          pyinstaller --onedir --console --name ws-switcher --noconfirm entrypoint.py
+          pyinstaller --onedir --noconsole --name ws-switcher-bg --noconfirm entrypoint.py
+
+          # Share the single _internal runtime directory across both executables
+          Copy-Item "dist\ws-switcher-bg\ws-switcher-bg.exe" "dist\ws-switcher\ws-switcher-bg.exe"
+
+          # Bundle portable config templates and documentation
+          Copy-Item "accounts.example.txt", "settings.json", "LICENSE", "README.md", "README.fa.md", "README.zh.md" "dist\ws-switcher\"
+
+      - name: Smoke test built executables
+        shell: pwsh
+        run: |
+          .\dist\ws-switcher\ws-switcher.exe --version
+          .\dist\ws-switcher\ws-switcher.exe --help
+          $proc = Start-Process -FilePath ".\dist\ws-switcher\ws-switcher-bg.exe" -ArgumentList "--version" -PassThru -Wait
+          if ($proc.ExitCode -ne 0) {
+            throw "ws-switcher-bg.exe failed with exit code $($proc.ExitCode)"
+          }
+
+      - name: Package ZIP and generate SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "release" | Out-Null
+          $zipPath = "release\windscribe-switcher-windows-x64.zip"
+          Compress-Archive -Path "dist\ws-switcher\*" -DestinationPath $zipPath -Force
+          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  windscribe-switcher-windows-x64.zip" | Out-File -FilePath "release\SHA256SUMS.txt" -Encoding ascii -NoNewline
+          Get-Content "release\SHA256SUMS.txt"
+
+      - name: Create or update GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $notesLines = @(
+            "## Windscribe Switcher $tag (Windows)",
+            "",
+            "Portable Windows release (no Python installation required):",
+            '- `ws-switcher.exe` — interactive CLI (`status`, `switch`, `install-task`, `check-update`)',
+            '- `ws-switcher-bg.exe` — windowless binary used silently by Windows Task Scheduler every 1 minute',
+            '- `SHA256SUMS.txt` — verifiable archive checksum',
+            "",
+            "### Quick Start",
+            '1. Extract `windscribe-switcher-windows-x64.zip`.',
+            '2. Copy `accounts.example.txt` to `accounts.txt` and add your `username:password` lines.',
+            '3. Run `.\ws-switcher.exe install-task`.',
+            "",
+            "*Note: Unsigned PyInstaller binaries may occasionally trigger Windows Defender false positives. You can verify `SHA256SUMS.txt` or run directly from the zero-dependency Python source.*"
+          )
+          $notesFile = "release\release_notes.md"
+          Set-Content -Path $notesFile -Value ($notesLines -join "`n") -Encoding utf8
+
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag "release\windscribe-switcher-windows-x64.zip" "release\SHA256SUMS.txt" --clobber
+          } else {
+            gh release create $tag "release\windscribe-switcher-windows-x64.zip" "release\SHA256SUMS.txt" --title "Windscribe Switcher $tag" --notes-file $notesFile
+          }

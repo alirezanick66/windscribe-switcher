@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
+from unittest import mock
 
-from windscribe_switcher.config import Settings, Storage, parse_accounts_text
+from windscribe_switcher.config import AppState, Settings, Storage, parse_accounts_text
 from windscribe_switcher.engine import FailoverEngine, evaluate_status
 from windscribe_switcher.parser import (
     classify_error_text,
@@ -18,7 +20,8 @@ from windscribe_switcher.parser import (
     parse_data_usage,
     parse_status_output,
 )
-from windscribe_switcher.scheduler import build_task_xml
+from windscribe_switcher.scheduler import build_task_xml, resolve_background_command
+from windscribe_switcher.updater import ReleaseInfo, check_for_update_if_due, is_newer_version, parse_semver
 from windscribe_switcher.windscribe import CommandResult, is_process_running
 
 
@@ -142,7 +145,9 @@ class EngineTests(unittest.TestCase):
     def _make_storage(self, tmpdir: str, accounts_lines: str = "user1:pass1234\nuser2:pass5678\n") -> Storage:
         storage = Storage(data_dir=Path(tmpdir))
         storage.accounts_path.write_text(accounts_lines, encoding="utf-8")
-        storage.save_settings(Settings(threshold_percent=95.0, protocol="", recheck_delay_seconds=0))
+        storage.save_settings(
+            Settings(threshold_percent=95.0, protocol="", recheck_delay_seconds=0, check_updates=False)
+        )
         return storage
 
     def test_healthy_account_does_not_switch(self) -> None:
@@ -360,16 +365,132 @@ class ProcessCheckTests(unittest.TestCase):
 
 
 class SchedulerXmlTests(unittest.TestCase):
-    def test_build_task_xml(self) -> None:
+    def test_build_task_xml_python_mode(self) -> None:
         xml = build_task_xml(
             interval_minutes=1,
-            python_exe=r"C:\Program Files\Python314\pythonw.exe",
+            command_exe=r"C:\Program Files\Python314\pythonw.exe",
+            arguments="-m windscribe_switcher check",
             working_dir=r"C:\Projects\windscribe-switcher",
             user_id=r"PC\User",
         )
         self.assertIn("<Interval>PT1M</Interval>", xml)
         self.assertIn("pythonw.exe", xml)
         self.assertIn("-m windscribe_switcher check", xml)
+
+    def test_resolve_background_command_frozen_prefers_bg_exe(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cli_exe = Path(tmp) / "ws-switcher.exe"
+            bg_exe = Path(tmp) / "ws-switcher-bg.exe"
+            cli_exe.write_bytes(b"")
+            bg_exe.write_bytes(b"")
+            with mock.patch.object(sys, "frozen", True, create=True), mock.patch.object(
+                sys, "executable", str(cli_exe)
+            ):
+                cmd, args = resolve_background_command()
+            self.assertEqual(Path(cmd).resolve(), bg_exe.resolve())
+            self.assertEqual(args, "check")
+
+    def test_resolve_background_command_frozen_fallback_without_bg_exe(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cli_exe = Path(tmp) / "ws-switcher.exe"
+            cli_exe.write_bytes(b"")
+            with mock.patch.object(sys, "frozen", True, create=True), mock.patch.object(
+                sys, "executable", str(cli_exe)
+            ):
+                cmd, args = resolve_background_command()
+            self.assertEqual(Path(cmd).resolve(), cli_exe.resolve())
+            self.assertEqual(args, "check")
+
+
+class UpdaterTests(unittest.TestCase):
+    def _null_logger(self) -> logging.Logger:
+        logger = logging.getLogger("windscribe_switcher.updater_test")
+        logger.handlers.clear()
+        logger.addHandler(logging.NullHandler())
+        logger.propagate = False
+        return logger
+
+    def test_semver_comparison(self) -> None:
+        self.assertEqual(parse_semver("v1.2.3"), (1, 2, 3))
+        self.assertTrue(is_newer_version("v1.0.1", "1.0.0"))
+        self.assertTrue(is_newer_version("v1.10.0", "v1.2.0"))
+        self.assertFalse(is_newer_version("v1.0.0", "1.0.0"))
+        self.assertFalse(is_newer_version("0.9.9", "1.0.0"))
+
+    def test_update_check_throttle_and_dedup(self) -> None:
+        now = datetime(2026, 12, 16, 10, 0, tzinfo=timezone.utc)
+        settings = Settings(check_updates=True, update_check_interval_hours=12.0)
+        state = AppState()
+        notifier = FakeNotifier()
+        calls = 0
+
+        def fake_fetch() -> Optional[ReleaseInfo]:
+            nonlocal calls
+            calls += 1
+            return ReleaseInfo(tag="v1.1.0", version="1.1.0", url="https://github.com/example/releases/v1.1.0")
+
+        # First check triggers fetch and notifies once
+        rel1 = check_for_update_if_due(
+            settings=settings,
+            state=state,
+            notifier=notifier,
+            logger=self._null_logger(),
+            now=now,
+            current_version="1.0.0",
+            fetcher=fake_fetch,
+        )
+        self.assertIsNotNone(rel1)
+        self.assertEqual(calls, 1)
+        self.assertEqual(len(notifier.sent), 1)
+
+        # 6 hours later: throttled, no network fetch
+        rel2 = check_for_update_if_due(
+            settings=settings,
+            state=state,
+            notifier=notifier,
+            logger=self._null_logger(),
+            now=now + timedelta(hours=6),
+            current_version="1.0.0",
+            fetcher=fake_fetch,
+        )
+        self.assertIsNone(rel2)
+        self.assertEqual(calls, 1)
+
+        # 13 hours later: fetches again, but same tag v1.1.0 does NOT re-notify
+        rel3 = check_for_update_if_due(
+            settings=settings,
+            state=state,
+            notifier=notifier,
+            logger=self._null_logger(),
+            now=now + timedelta(hours=13),
+            current_version="1.0.0",
+            fetcher=fake_fetch,
+        )
+        self.assertIsNotNone(rel3)
+        self.assertEqual(calls, 2)
+        self.assertEqual(len(notifier.sent), 1)
+
+    def test_update_check_disabled_never_fetches(self) -> None:
+        settings = Settings(check_updates=False)
+        state = AppState()
+        notifier = FakeNotifier()
+        called = False
+
+        def fail_if_called():
+            nonlocal called
+            called = True
+            return None
+
+        check_for_update_if_due(
+            settings=settings,
+            state=state,
+            notifier=notifier,
+            logger=self._null_logger(),
+            now=datetime(2026, 12, 16, 10, 0, tzinfo=timezone.utc),
+            fetcher=fail_if_called,
+        )
+        self.assertFalse(called)
+        self.assertEqual(len(notifier.sent), 0)
 
 
 if __name__ == "__main__":

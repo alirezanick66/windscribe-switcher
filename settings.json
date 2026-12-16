@@ -9,5 +9,6 @@
   "skip_when_app_not_running": true,
   "data_cooldown_hours": 24,
   "error_cooldown_hours": 6,
+  "check_updates": true,
   "windscribe_cli_path": "C:\\Program Files\\Windscribe\\windscribe-cli.exe"
 }

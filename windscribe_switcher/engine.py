@@ -16,6 +16,7 @@ from .parser import (
     classify_error_text,
     extract_connect_candidates,
 )
+from .updater import check_for_update_if_due
 from .windscribe import WindscribeCLI
 
 
@@ -286,6 +287,13 @@ class FailoverEngine:
             msg = f"OK ({self.state.active_account}): {status.login} | {status.connection or 'No tunnel'} | Data: {usage_str}"
             self.logger.info(msg)
             if not dry_run:
+                check_for_update_if_due(
+                    settings=self.settings,
+                    state=self.state,
+                    notifier=self.notifier,
+                    logger=self.logger,
+                    now=self._now(),
+                )
                 self.storage.save_state(self.state)
             return EngineOutcome(action="ok", message=msg)
 
