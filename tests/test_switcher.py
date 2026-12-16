@@ -12,8 +12,9 @@ from pathlib import Path
 from typing import Optional
 from unittest import mock
 
-from windscribe_switcher.config import AppState, Settings, Storage, parse_accounts_text
+from windscribe_switcher.config import Account, AppState, Settings, Storage, parse_accounts_text
 from windscribe_switcher.engine import FailoverEngine, evaluate_status
+from windscribe_switcher.menu import render_dashboard, strip_ansi
 from windscribe_switcher.notify import _build_toast_ps_script
 from windscribe_switcher.parser import (
     classify_error_text,
@@ -425,6 +426,51 @@ class NotifyScriptTests(unittest.TestCase):
         normal_ps = _build_toast_ps_script("Switched", "Done", urgent=False)
         self.assertNotIn("ToastNotificationPriority]::High", normal_ps)
         self.assertNotIn("Windows Message Nudge.wav", normal_ps)
+
+
+class MenuRenderTests(unittest.TestCase):
+    def test_menu_empty_accounts_shows_warning_and_install_first(self) -> None:
+        out = render_dashboard(
+            settings=Settings(),
+            accounts=[],
+            state=AppState(),
+            live_status=None,
+            app_running=False,
+            task_installed=False,
+            task_info="",
+        )
+        plain = strip_ansi(out)
+        self.assertIn("No accounts found in accounts.txt", plain)
+        self.assertIn("Open accounts.txt and add username:password lines.", plain)
+        self.assertLess(plain.index("[1] Install Auto-Task"), plain.index("[2] Full Status"))
+        # Every line in the card must have identical visible width (66 chars: 2 borders + 64 inner)
+        for line in plain.splitlines():
+            self.assertEqual(len(line), 66, f"Misaligned row ({len(line)}): {line!r}")
+
+    def test_menu_more_than_7_accounts_shows_plus_more_and_aligns(self) -> None:
+        accounts = [Account(username=f"user_{i}", password="secret") for i in range(1, 11)]
+        st = parse_status_output(
+            "Login:       Logged in\n"
+            "Connection:  Connected to Frankfurt - Sausage Party\n"
+            "Protocol:    WireGuard:65142\n"
+            "Data usage:  5.12 GB / 10.00 GB\n"
+            "Internet:    Available\n"
+        )
+        out = render_dashboard(
+            settings=Settings(),
+            accounts=accounts,
+            state=AppState(active_account="user_9"),
+            live_status=st,
+            app_running=True,
+            task_installed=True,
+            task_info="Status: Ready",
+        )
+        plain = strip_ansi(out)
+        self.assertIn("+3 more in accounts.txt", plain)
+        self.assertIn("user_9", plain)  # Active account must always be visible!
+        self.assertIn("ACTIVE", plain)
+        for line in plain.splitlines():
+            self.assertEqual(len(line), 66, f"Misaligned row ({len(line)}): {line!r}")
 
 
 class ProcessCheckTests(unittest.TestCase):

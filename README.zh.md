@@ -41,12 +41,9 @@
    username2:password2
    username3:password3
    ```
-3. 安装静默后台定时任务（每 1 分钟检测一次）：
-   ```powershell
-   .\ws-switcher.exe install-task
-   ```
+3. 双击 **`ws-switcher.exe`** 并按 **`1`** 安装每 1 分钟的静默后台任务 *(或在 PowerShell 中运行 `.\ws-switcher.exe install-task`)*。
 
-完成！随时运行 `.\ws-switcher.exe status` 查看实时状态：
+完成！随时双击 `ws-switcher.exe` 打开交互式菜单，或运行 `.\ws-switcher.exe status` 查看实时状态：
 
 <p align="center">
   <img src="docs/status-preview.svg" alt="ws-switcher.exe status 输出预览" width="760">

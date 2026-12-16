@@ -8,6 +8,7 @@ from typing import Optional
 from . import GITHUB_REPO, __version__
 from .config import Storage
 from .engine import FailoverEngine
+from .menu import run_interactive_menu
 from .notify import Notifier
 from .scheduler import DEFAULT_TASK_NAME, install_task, query_task_status, uninstall_task
 from .updater import fetch_latest_release, is_newer_version
@@ -149,7 +150,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("-v", "--verbose", action="store_true", help="Enable verbose debug logging")
 
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(dest="command", required=False)
 
     sub.add_parser("status", help="Show live Windscribe status, accounts, and scheduled task")
 
@@ -186,6 +187,22 @@ def main(argv: Optional[list[str]] = None) -> int:
     storage = Storage()
 
     cmd = args.command
+    if cmd is None:
+        return run_interactive_menu(
+            storage,
+            handlers={
+                "install-task": lambda: _run_install_task(storage, DEFAULT_TASK_NAME, None),
+                "status": lambda: cmd_status(argparse.Namespace(), storage),
+                "uninstall-task": lambda: _run_uninstall_task(DEFAULT_TASK_NAME),
+                "switch": lambda: cmd_switch(
+                    argparse.Namespace(username=None, dry_run=False, verbose=args.verbose),
+                    storage,
+                ),
+                "logs": lambda: cmd_logs(argparse.Namespace(lines=30), storage),
+                "check-update": cmd_check_update,
+                "test-notify": lambda: cmd_test_notify(argparse.Namespace(urgent=True), storage),
+            },
+        )
     if cmd == "status":
         return cmd_status(args, storage)
     if cmd == "check":
@@ -201,18 +218,23 @@ def main(argv: Optional[list[str]] = None) -> int:
     if cmd == "check-update":
         return cmd_check_update()
     if cmd == "install-task":
-        settings = storage.load_settings()
-        interval = args.interval if args.interval is not None else settings.interval_minutes
-        ok, msg = install_task(
-            task_name=args.task_name,
-            interval_minutes=interval,
-        )
-        print(msg)
-        return 0 if ok else 1
+        return _run_install_task(storage, args.task_name, args.interval)
     if cmd == "uninstall-task":
-        ok, msg = uninstall_task(task_name=args.task_name)
-        print(msg)
-        return 0 if ok else 1
+        return _run_uninstall_task(args.task_name)
 
     parser.print_help()
     return 1
+
+
+def _run_install_task(storage: Storage, task_name: str, interval_override: Optional[int]) -> int:
+    settings = storage.load_settings()
+    interval = interval_override if interval_override is not None else settings.interval_minutes
+    ok, msg = install_task(task_name=task_name, interval_minutes=interval)
+    print(msg)
+    return 0 if ok else 1
+
+
+def _run_uninstall_task(task_name: str) -> int:
+    ok, msg = uninstall_task(task_name=task_name)
+    print(msg)
+    return 0 if ok else 1

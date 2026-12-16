@@ -2,6 +2,9 @@
 
 All notable changes to **Windscribe Switcher** will be documented in this file.
 
+## [Unreleased]
+- Add Modern Card Hybrid interactive console menu (`menu.py`) when launching `ws-switcher.exe` with no arguments (double-click friendly, live quota bar, up to 7 accounts + `+N more`, empty `accounts.txt` warning, `[1] Install Auto-Task` first).
+
 ## [1.0.2] - 2026-12-16
 - Ship a ready-to-edit `accounts.txt` directly inside the Windows release ZIP (generated from `accounts.example.txt`).
 - Silence repetitive per-minute `OK` heartbeat lines in `switcher.log` (moved to `DEBUG`) so `ws-switcher logs` highlights actual switches, CAPTCHA alerts, and errors.

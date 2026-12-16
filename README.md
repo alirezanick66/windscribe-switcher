@@ -41,12 +41,9 @@ Portable Windows tool for **automatically switching between multiple Windscribe 
    username2:password2
    username3:password3
    ```
-3. Install the silent 1-minute background check:
-   ```powershell
-   .\ws-switcher.exe install-task
-   ```
+3. Double-click **`ws-switcher.exe`** and press **`1`** to install the silent 1-minute background check *(or run `.\ws-switcher.exe install-task` in PowerShell)*.
 
-Done! Check the live status anytime with `.\ws-switcher.exe status`:
+Done! You can open `ws-switcher.exe` anytime for the interactive menu, or run `.\ws-switcher.exe status`:
 
 <p align="center">
   <img src="docs/status-preview.svg" alt="ws-switcher.exe status output preview" width="760">

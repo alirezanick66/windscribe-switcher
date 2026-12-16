@@ -39,12 +39,9 @@
    username2:password2
    username3:password3
    ```
-3. زمان‌بندی بی‌صدا (هر ۱ دقیقه) را فعال کنید:
-   ```powershell
-   .\ws-switcher.exe install-task
-   ```
+3. روی **`ws-switcher.exe`** دبل‌کلیک کنید و عدد **`1`** را بزنید تا زمان‌بندی بی‌صدا (هر ۱ دقیقه) فعال شود *(یا در PowerShell دستور `.\ws-switcher.exe install-task` را اجرا کنید)*.
 
-تمام! هر زمان می‌توانید با `.\ws-switcher.exe status` وضعیت زنده را ببینید:
+تمام! هر زمان می‌توانید با دبل‌کلیک روی `ws-switcher.exe` منوی تعاملی را باز کنید، یا با `.\ws-switcher.exe status` وضعیت زنده را ببینید:
 
 <p align="center">
   <img src="docs/status-preview.svg" alt="پیش‌نمایش خروجی ws-switcher.exe status" width="760">
