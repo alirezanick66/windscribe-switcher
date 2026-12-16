@@ -2,8 +2,10 @@
 
 All notable changes to **Windscribe Switcher** will be documented in this file.
 
-## [Unreleased]
-- Add Modern Card Hybrid interactive console menu (`menu.py`) when launching `ws-switcher.exe` with no arguments (double-click friendly, live quota bar, up to 7 accounts + `+N more`, empty `accounts.txt` warning, `[1] Install Auto-Task` first).
+## [1.1.0] - 2026-12-16
+- Add Modern Card Hybrid interactive console menu (`menu.py`) when launching `ws-switcher.exe` with no arguments (double-click friendly, live quota bar, up to 7 accounts + `+N more`, empty `accounts.txt` warning, `[1] Install Auto-Task` first, dynamic check interval, and Enter-to-refresh).
+- Hide expired cooldown labels in the interactive dashboard once their `retry_after` time has passed, and use Windows 10 `conhost`-safe prompt symbols.
+- Add `docs/menu-preview.svg` to all READMEs (`EN`, `FA`, `ZH-CN`) and update automated GitHub Release notes for the new double-click workflow.
 
 ## [1.0.2] - 2026-12-16
 - Ship a ready-to-edit `accounts.txt` directly inside the Windows release ZIP (generated from `accounts.example.txt`).

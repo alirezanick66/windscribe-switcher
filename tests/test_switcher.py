@@ -12,9 +12,9 @@ from pathlib import Path
 from typing import Optional
 from unittest import mock
 
-from windscribe_switcher.config import Account, AppState, Settings, Storage, parse_accounts_text
+from windscribe_switcher.config import Account, AppState, FailedAccountInfo, Settings, Storage, parse_accounts_text
 from windscribe_switcher.engine import FailoverEngine, evaluate_status
-from windscribe_switcher.menu import render_dashboard, strip_ansi
+from windscribe_switcher.menu import render_dashboard, run_interactive_menu, strip_ansi
 from windscribe_switcher.notify import _build_toast_ps_script
 from windscribe_switcher.parser import (
     classify_error_text,
@@ -471,6 +471,73 @@ class MenuRenderTests(unittest.TestCase):
         self.assertIn("ACTIVE", plain)
         for line in plain.splitlines():
             self.assertEqual(len(line), 66, f"Misaligned row ({len(line)}): {line!r}")
+
+    def test_menu_expired_cooldown_dynamic_interval_and_full_quota_aligns(self) -> None:
+        now = datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)
+        accounts = [
+            Account(username="alex_main", password="p1"),
+            Account(username="alex_backup", password="p2"),
+            Account(username="alex_ready_again", password="p3"),
+        ]
+        state = AppState(
+            active_account="alex_backup",
+            failed_accounts={
+                "alex_main": FailedAccountInfo(
+                    reason="quota",
+                    category="out_of_data",
+                    since="2026-12-16T10:00:00+00:00",
+                    retry_after="2026-12-17T10:00:00+00:00",
+                ),
+                "alex_ready_again": FailedAccountInfo(
+                    reason="old_error",
+                    category="login_error",
+                    since="2026-12-15T01:00:00+00:00",
+                    retry_after="2026-12-16T11:00:00+00:00",
+                ),
+            },
+        )
+        st = parse_status_output(
+            "Login:       Logged in\n"
+            "Connection:  Connected to Germany - Frankfurt - Sausage Party Very Long Name\n"
+            "Protocol:    WireGuard:65142\n"
+            "Data usage:  10.00 GB / 10.00 GB\n"
+            "Internet:    Available\n"
+        )
+        out = render_dashboard(
+            settings=Settings(threshold_percent=100.0, interval_minutes=5),
+            accounts=accounts,
+            state=state,
+            live_status=st,
+            app_running=True,
+            task_installed=True,
+            task_info="Status: Ready",
+            now=now,
+        )
+        plain = strip_ansi(out)
+        self.assertIn("run silently every 5 min", plain)
+        self.assertIn("COOLDOWN (out_of_data)", plain)
+        self.assertNotIn("COOLDOWN (login_error)", plain)
+        self.assertIn("alex_ready_again       READY", plain)
+        for line in plain.splitlines():
+            self.assertEqual(len(line), 66, f"Misaligned row ({len(line)}): {line!r}")
+
+    def test_menu_blank_enter_refreshes_without_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = Storage(Path(tmp))
+            with (
+                mock.patch("sys.stdin.isatty", return_value=True),
+                mock.patch("windscribe_switcher.menu.enable_windows_ansi", return_value=True),
+                mock.patch("windscribe_switcher.menu._clear_screen"),
+                mock.patch("windscribe_switcher.menu.query_task_status", return_value=(False, "")),
+                mock.patch("windscribe_switcher.menu.WindscribeCLI.is_app_running", return_value=False),
+                mock.patch("builtins.input", side_effect=["", "0"]) as mock_input,
+                mock.patch("builtins.print") as mock_print,
+            ):
+                rc = run_interactive_menu(storage, handlers={})
+            self.assertEqual(rc, 0)
+            self.assertEqual(mock_input.call_count, 2)
+            printed = "\n".join(" ".join(str(a) for a in call.args) for call in mock_print.call_args_list)
+            self.assertNotIn("Invalid selection", printed)
 
 
 class ProcessCheckTests(unittest.TestCase):

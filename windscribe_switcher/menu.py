@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import argparse
 import ctypes
 import os
 import re
 import sys
+from datetime import datetime, timezone
 from typing import Callable, Optional
 
 from . import __version__
@@ -96,12 +96,24 @@ def _card_bottom(border_color: str = _CYAN, inner_width: int = _CARD_INNER_WIDTH
     return f"{border_color}╰{'─' * inner_width}╯{_RESET}"
 
 
-def _quota_bar(percent: float, width: int = 18) -> str:
+def _quota_bar(percent: float, width: int = 16) -> str:
     clamped = max(0.0, min(100.0, percent))
     filled = int(round((clamped / 100.0) * width))
     empty = width - filled
     bar_color = _RED if clamped >= 90 else (_YELLOW if clamped >= 75 else _CYAN)
     return f"{bar_color}{'█' * filled}{_GRAY}{'░' * empty}{_RESET}"
+
+
+def _is_cooldown_active(retry_after: str, now: datetime) -> bool:
+    if not retry_after:
+        return True
+    try:
+        dt = datetime.fromisoformat(retry_after)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return now < dt
+    except ValueError:
+        return True
 
 
 def _parse_task_badge(task_installed: bool, task_info: str, interval_minutes: int) -> str:
@@ -122,8 +134,10 @@ def render_dashboard(
     app_running: bool,
     task_installed: bool,
     task_info: str,
+    now: Optional[datetime] = None,
 ) -> str:
     """Render the Modern Card Hybrid dashboard string (pure function for easy unit testing)."""
+    current_time = now or datetime.now(timezone.utc)
     lines: list[str] = []
 
     # --- Top Status + Accounts Card ---
@@ -141,8 +155,8 @@ def render_dashboard(
     elif live_status is None:
         vpn_line = f" {_GRAY}VPN   :{_RESET} {_RED}● Cannot reach windscribe-cli{_RESET}"
     elif live_status.is_connected:
-        proto = f" ({live_status.protocol})" if live_status.protocol else ""
-        max_loc = max(12, _CARD_INNER_WIDTH - 23 - len(proto))
+        proto = truncate_plain(f" ({live_status.protocol})", 22) if live_status.protocol else ""
+        max_loc = max(8, _CARD_INNER_WIDTH - 22 - len(proto))
         loc = truncate_plain(live_status.connected_location_raw or "Connected", max_loc)
         vpn_line = f" {_GRAY}VPN   :{_RESET} {_GREEN}● Connected{_RESET} {_WHITE}{loc}{_RESET}{_GRAY}{proto}{_RESET}"
     elif live_status.is_logged_out:
@@ -189,9 +203,10 @@ def render_dashboard(
             uname = truncate_plain(acc.username, 22)
             is_active = state.active_account == acc.username
             cd = state.failed_accounts.get(acc.username)
+            cd_active = cd is not None and _is_cooldown_active(cd.retry_after, current_time)
             if is_active:
                 row = f"  {_GREEN}{_BOLD}▸ {uname:<22}{_RESET} {_GREEN}ACTIVE{_RESET}"
-            elif cd is not None:
+            elif cd_active and cd is not None:
                 cat = truncate_plain(cd.category, 20)
                 row = f"  {_GRAY}  {uname:<22}{_RESET} {_YELLOW}COOLDOWN ({cat}){_RESET}"
             else:
@@ -207,7 +222,7 @@ def render_dashboard(
     # --- Actions Card ---
     lines.append(_card_top("Actions", border_color=_GRAY))
     actions = [
-        ("1", "Install Auto-Task", "run silently every 1 min"),
+        ("1", "Install Auto-Task", f"run silently every {settings.interval_minutes} min"),
         ("2", "Full Status", "detailed VPN, accounts & task"),
         ("3", "Uninstall Auto-Task", "disable background switching"),
         ("4", "Switch Account Now", "switch to next available"),
@@ -292,10 +307,13 @@ def run_interactive_menu(
         )
 
         try:
-            choice = input(f"{_CYAN}{_BOLD}❯{_RESET} Select {_GRAY}[0-7]{_RESET}: ").strip()
+            choice = input(f"{_CYAN}{_BOLD}>{_RESET} Select {_GRAY}[0-7] (Enter to refresh){_RESET}: ").strip()
         except (EOFError, KeyboardInterrupt):
             print()
             return 0
+
+        if choice == "":
+            continue
 
         if choice in ("0", "q", "Q", "exit"):
             return 0

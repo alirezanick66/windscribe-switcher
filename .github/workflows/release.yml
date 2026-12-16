@@ -86,14 +86,14 @@ jobs:
             "## Windscribe Switcher $tag (Windows)",
             "",
             "Portable Windows release (no Python installation required):",
-            '- `ws-switcher.exe` — interactive CLI (`status`, `switch`, `install-task`, `check-update`)',
+            '- `ws-switcher.exe` — double-click interactive menu & full CLI (`status`, `switch`, `install-task`, `check-update`)',
             '- `ws-switcher-bg.exe` — windowless binary used silently by Windows Task Scheduler every 1 minute',
             '- `SHA256SUMS.txt` — verifiable archive checksum',
             "",
             "### Quick Start",
             '1. Extract `windscribe-switcher-windows-x64.zip`.',
             '2. Open `accounts.txt` and add your `username:password` lines.',
-            '3. Run `.\ws-switcher.exe install-task`.',
+            '3. Double-click `ws-switcher.exe` and press `1` to install the silent background task *(or run `.\ws-switcher.exe install-task` in PowerShell)*.',
             "",
             "*Note: Unsigned PyInstaller binaries may occasionally trigger Windows Defender false positives. You can verify `SHA256SUMS.txt` or run directly from the zero-dependency Python source.*"
           )

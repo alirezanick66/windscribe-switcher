@@ -24,6 +24,7 @@
 - **保留防火墙与节点：** 若开启了 Windscribe 防火墙，会使用 `logout on` 保持开启状态；切换完成后自动重连至之前的节点（或配置的 `location` 与 `protocol`）。
 - **高优先级 CAPTCHA 提醒：** 如果登录时弹出人工拼图验证码（CAPTCHA），程序会在 12 秒后发送高优先级 Windows 通知（全屏模式下也能弹出），并等待最多 90 秒，手动完成后自动继续重连。
 - **防频繁切换冷却（Cooldown）：** 账号流量耗尽或出错后进入冷却期，避免在失效账号之间死循环。
+- **双击交互式菜单：** 直接双击 `ws-switcher.exe` 打开实时仪表盘，展示 VPN 状态、流量进度条、账号列表与一键快捷操作（按 `1` 安装定时任务）。
 - **静默后台检测（每 1 分钟）：** 一条命令注册 Windows 定时任务，使用无窗口程序（`ws-switcher-bg.exe`），后台运行无黑框闪烁。
 - **只读更新检查：** 每 12 小时（或手动执行 `check-update`）仅向 GitHub Releases API 发起只读查询；有新版本时通过通知提供链接由用户自行下载，绝不自动下载或替换文件。
 
@@ -43,11 +44,18 @@
    ```
 3. 双击 **`ws-switcher.exe`** 并按 **`1`** 安装每 1 分钟的静默后台任务 *(或在 PowerShell 中运行 `.\ws-switcher.exe install-task`)*。
 
-完成！随时双击 `ws-switcher.exe` 打开交互式菜单，或运行 `.\ws-switcher.exe status` 查看实时状态：
+完成！随时双击 `ws-switcher.exe` 打开交互式菜单，或在 PowerShell 中运行 `.\ws-switcher.exe status` 查看详细状态：
 
+<p align="center">
+  <img src="docs/menu-preview.svg" alt="ws-switcher.exe 交互式菜单预览" width="700">
+</p>
+
+<details>
+<summary>查看完整 <code>ws-switcher.exe status</code> 命令行输出预览</summary>
 <p align="center">
   <img src="docs/status-preview.svg" alt="ws-switcher.exe status 输出预览" width="760">
 </p>
+</details>
 
 ## 配置说明（`settings.json`）
 
