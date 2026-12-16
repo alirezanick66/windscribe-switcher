@@ -73,7 +73,9 @@ username3:password3
 - **如何获知程序的最新版本？**
   只需打开 `ws-switcher.exe`，在菜单中选择 **`[6] Check Updates`** 即可。启用 `check_updates`（默认开启）时，后台任务也会每 12 小时自动检查 GitHub Releases，并在有新版本时发送带下载链接的通知。
 - **本工具会访问或上传我的个人数据吗？**
-  **不会 —— 绝不收集或发送任何个人数据。** `accounts.txt`、`settings.json`、`state.json` 与 `log.txt` 全部保存在本地，密码仅通过本地 `stdin` 传递给 `windscribe-cli.exe`（绝不写入日志或上传网络）。程序唯一的外部请求是可选的每 12 小时一次 GitHub Releases 只读版本检查，将 `"check_updates"` 设为 `false` 即可 100% 离线运行。全部代码均为零第三方依赖的开源纯 Python，可随时审计。
+  **不会 —— 绝不收集或发送任何个人数据。** `accounts.txt`、`settings.json`、`state.json` 与 `log.txt` 全部保存在本地，密码仅通过本地 `stdin` 传递给 `windscribe-cli.exe`（绝不写入日志或上传网络；请妥善保管 `accounts.txt`）。程序唯一的外部请求是可选的每 12 小时一次 GitHub Releases 只读版本检查，将 `"check_updates"` 设为 `false` 即可 100% 离线运行。全部代码均为零第三方依赖的开源纯 Python，可随时审计。
+- **为什么 Windows Defender / SmartScreen 有时会误报 `ws-switcher.exe`？**
+  未经付费代码签名的 PyInstaller `.exe` 文件偶尔可能被杀毒软件误报。所有 Release 均由 GitHub Actions 透明构建并附带可校验的 `SHA256SUMS.txt`；你也可以直接运行零依赖的 Python 源码版。
 - **如何临时禁用某个账号？**
   在 `accounts.txt` 中该行开头加上 `#` 即可。
 - **修改 `accounts.txt` 或 `settings.json` 后需要重启吗？**
@@ -81,14 +83,8 @@ username3:password3
 - **升级新版本时如何保留配置？**
   保留现有的 `accounts.txt` 和 `settings.json`，将新版本压缩包中的其他文件覆盖解压即可。
 
-## 安全说明与注意事项
-
-- **本地凭证保护：** `accounts.txt` 仅保存在本地，密码通过标准输入（`stdin`）传递给 `windscribe-cli login`，绝不出现在命令行参数或日志中。请妥善保管 `accounts.txt`。
-- **最小网络访问：** 除本地调用 `windscribe-cli` 外，本工具唯一的外部请求是可选的每 12 小时一次 GitHub Releases 只读查询（不上传任何数据，也不自动下载文件）。将 `"check_updates"` 设为 `false` 即可完全离线运行。
-- **CAPTCHA 验证码：** 切换账号登录时触发拼图验证码属于 Windscribe 正常的账号验证机制。本工具**不会**绕过验证码，仅弹窗提醒由用户手动完成。
-- **杀毒软件误报说明：** 未经付费代码签名的 PyInstaller `.exe` 文件偶尔可能被 Windows Defender 误报。所有 Release 均由 GitHub Actions 透明构建并附带 `SHA256SUMS.txt` 校验和；也可直接运行 Python 源码版。
-
-## 进阶：CLI 命令与手动配置示例
+<details>
+<summary>进阶：CLI 命令与手动配置示例</summary>
 
 ### CLI 常用命令
 
@@ -142,6 +138,8 @@ username3:password3
 ```powershell
 & "C:\Program Files\Windscribe\windscribe-cli.exe" locations
 ```
+
+</details>
 
 ## 路线图 (Roadmap)
 

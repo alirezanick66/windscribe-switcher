@@ -4,8 +4,9 @@ All notable changes to **Windscribe Switcher** will be documented in this file.
 
 ## [1.1.0] - 2026-12-16
 - **One-Key Open Releases in Browser:** Added `[1] Open in browser` directly inside `[6] Check Updates` so users can launch the GitHub Releases page in their default browser without copy-pasting.
-- **Expanded Trilingual FAQ (`EN`, `FA`, `ZH-CN`):** Added clear answers covering unlimited accounts, Windscribe Free (10 GB) support, closed-app & network-drop safety, Windscribe's normal login CAPTCHA verification, update checks, and zero-telemetry local privacy.
-- **Obsidian & GitHub-Friendly Documentation:** Rewrote all three READMEs in pure standard Markdown (zero raw HTML wrappers, clean tables/callouts, and dedicated Advanced CLI/Config headings) for crisp rendering and editing in both Obsidian and GitHub.
+- **Expanded & Deduplicated Trilingual FAQ (`EN`, `FA`, `ZH-CN`):** Consolidated security/privacy/SmartScreen answers into `FAQ`, added unlimited accounts, Windscribe Free (10 GB) support, closed-app & network-drop safety, normal login CAPTCHA verification, and update checks.
+- **Obsidian & GitHub-Friendly Documentation:** Rewrote all three READMEs with zero layout HTML wrappers (`<div>`/`<p>`/`<img>`) and a clean collapsible `Advanced: CLI Commands & Manual Config` section.
+- **Cleaner Portable ZIP:** Removed duplicate `README*.md` files from the Windows Release archive (keeping `ws-switcher.exe`, `ws-switcher-bg.exe`, `accounts.txt`, `settings.json`, and `LICENSE`).
 
 ## [1.0.0] - 2026-12-16
 - **Interactive Double-Click Menu:** Launch `ws-switcher.exe` directly for a live dashboard with VPN status, visual quota bar, account list (up to 7 accounts + `+N more`), interactive account picker under `[3] Switch Account Now`, Enter-to-refresh, and one-key task install (`[1]`).

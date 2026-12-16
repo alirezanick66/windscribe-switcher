@@ -54,7 +54,7 @@ jobs:
 
           # Bundle portable config template directly as ready-to-edit accounts.txt
           Copy-Item "accounts.example.txt" "dist\ws-switcher\accounts.txt"
-          Copy-Item "settings.json", "LICENSE", "README.md", "README.fa.md", "README.zh.md" "dist\ws-switcher\"
+          Copy-Item "settings.json", "LICENSE" "dist\ws-switcher\"
 
       - name: Smoke test built executables
         shell: pwsh

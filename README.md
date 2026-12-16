@@ -73,7 +73,9 @@ You can change **Protocol**, **Location**, and **Preserve Location** directly fr
 - **How do I stay up to date with the latest version?**
   Simply open `ws-switcher.exe` and select **`[6] Check Updates`** in the menu. When `check_updates` is enabled (default), the background task also checks GitHub Releases automatically every 12 hours and notifies you with the download link.
 - **Does this tool access or send my personal data anywhere?**
-  **No — zero personal data is collected or transmitted.** Your `accounts.txt`, `settings.json`, `state.json`, and `log.txt` stay 100% local on your computer, and passwords are only piped locally to `windscribe-cli.exe` via `stdin` (never logged or sent over the network). The only outbound network request is an optional, read-only `GET` to GitHub's public Releases API once every 12 hours to check the latest version — set `"check_updates": false` to run 100% offline. The entire project is open-source pure Python with zero third-party dependencies, so anyone can inspect every line.
+  **No — zero personal data is collected or transmitted.** Your `accounts.txt`, `settings.json`, `state.json`, and `log.txt` stay 100% local on your computer, and passwords are only piped locally to `windscribe-cli.exe` via `stdin` (never logged or sent over the network). Keep `accounts.txt` private. The only outbound network request is an optional, read-only `GET` to GitHub's public Releases API once every 12 hours to check the latest version — set `"check_updates": false` to run 100% offline. The entire project is open-source pure Python with zero third-party dependencies, so anyone can inspect every line.
+- **Why does Windows Defender / SmartScreen sometimes flag `ws-switcher.exe`?**
+  Unsigned PyInstaller `.exe` builds can occasionally trigger antivirus false positives. Every release is built transparently by GitHub Actions with verifiable `SHA256SUMS.txt` hashes — or you can run directly from the zero-dependency Python source.
 - **How do I temporarily disable an account?**
   Add `#` at the start of its line in `accounts.txt`.
 - **Do I need to restart anything after editing `accounts.txt` or `settings.json`?**
@@ -81,14 +83,8 @@ You can change **Protocol**, **Location**, and **Preserve Location** directly fr
 - **How do I keep my configuration when updating to a new release?**
   Keep your `accounts.txt` and `settings.json`, and extract the new release files over the rest of the folder.
 
-## Security & Caveats
-
-- **Local Credentials:** Passwords in `accounts.txt` stay locally on your machine and are passed to `windscribe-cli login` exclusively via `stdin` (never as command-line arguments or in logs). Keep `accounts.txt` private.
-- **Minimal Network Footprint:** The only outbound request this tool makes is an optional, read-only `GET` to GitHub's public Releases API once every 12 hours (`check_updates: true`). No telemetry is sent, and no files are downloaded automatically. Set `"check_updates": false` to run 100% offline.
-- **CAPTCHA:** Windscribe's normal login verification displays an interactive puzzle CAPTCHA on account switches. This tool does **not** bypass CAPTCHAs; it alerts you so you can solve it manually in the Windscribe window.
-- **Windows Defender / SmartScreen:** Unsigned PyInstaller `.exe` builds can occasionally trigger antivirus false positives. Every release is built transparently by GitHub Actions with verifiable `SHA256SUMS.txt` hashes — or you can run directly from Python source.
-
-## Advanced: CLI Commands & Manual Config
+<details>
+<summary>Advanced: CLI Commands &amp; Manual Config</summary>
 
 ### CLI Commands
 
@@ -142,6 +138,8 @@ You can use `"best"`, a country name (`"Germany"`), 2-letter ISO code (`"DE"`), 
 ```powershell
 & "C:\Program Files\Windscribe\windscribe-cli.exe" locations
 ```
+
+</details>
 
 ## Roadmap
 
