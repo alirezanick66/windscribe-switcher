@@ -2,10 +2,11 @@
 
 All notable changes to **Windscribe Switcher** will be documented in this file.
 
-## [Unreleased]
-- Ship a ready-to-edit `accounts.txt` directly inside the Windows release ZIP (from `accounts.example.txt`).
-- Add Windows Terminal preview screenshot (`docs/status-preview.svg`) to all READMEs.
-- Add GitHub bug report issue template and expanded unit tests (urgent toast XML, CAPTCHA timeout fallback, comment-only `accounts.txt`).
+## [1.0.2] - 2026-12-16
+- Ship a ready-to-edit `accounts.txt` directly inside the Windows release ZIP (generated from `accounts.example.txt`).
+- Silence repetitive per-minute `OK` heartbeat lines in `switcher.log` (moved to `DEBUG`) so `ws-switcher logs` highlights actual switches, CAPTCHA alerts, and errors.
+- Trim unused Python stdlib modules (`tkinter`, `sqlite3`, `unittest`, `pydoc`, etc.) from the Windows portable `.exe` build for a smaller release archive.
+- Add exact Windows Terminal status preview (`docs/status-preview.svg`) to all READMEs, plus GitHub bug report template and 3 new unit tests.
 
 ## [1.0.1] - 2026-12-16
 - Upgrade urgent alerts (CAPTCHA / all accounts exhausted) to high-priority Windows Toast notifications (`scenario="alarm"`, `ToastNotificationPriority.High`) so they appear even in full-screen mode, with the short `Windows Message Nudge` sound.

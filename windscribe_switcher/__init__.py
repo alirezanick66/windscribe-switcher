@@ -1,4 +1,4 @@
 """Windscribe Switcher: automatic multi-account switcher for Windscribe VPN."""
 
-__version__ = "1.0.1"
+__version__ = "1.0.2"
 GITHUB_REPO = "alirezanick66/windscribe-switcher"
