@@ -113,7 +113,7 @@
 | `.\ws-switcher.exe check [--dry-run]` | اجرای یک‌باره بررسی (یا شبیه‌سازی با `--dry-run`) |
 | `.\ws-switcher.exe switch [username]` | سوییچ دستی به اکانت بعدی یا یک یوزرنیم مشخص |
 | `.\ws-switcher.exe set-active <username>` | هماهنگ‌سازی نام اکانت فعال اگر دستی در اپ سوییچ کردید |
-| `.\ws-switcher.exe logs [--lines 40]` | مشاهده آخرین خط‌های لاگ (`switcher.log`) |
+| `.\ws-switcher.exe logs [--lines 40]` | مشاهده آخرین خط‌های لاگ (`log.txt`) |
 | `.\ws-switcher.exe install-task` | نصب/به‌روزرسانی Task در Windows Task Scheduler |
 | `.\ws-switcher.exe uninstall-task` | حذف Task از Windows Task Scheduler |
 | `.\ws-switcher.exe check-update` | بررسی دستی وجود نسخه جدید روی GitHub Releases |

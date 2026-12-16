@@ -115,7 +115,7 @@ To always connect specifically to `Sausage Party` after switching:
 | `.\ws-switcher.exe check [--dry-run]` | Run one check and switch if triggered (`--dry-run` simulates without switching) |
 | `.\ws-switcher.exe switch [username]` | Manually switch to the next account or a specific username |
 | `.\ws-switcher.exe set-active <username>` | Sync active account state if you switched manually in the Windscribe app |
-| `.\ws-switcher.exe logs [--lines 40]` | Display recent lines from `switcher.log` |
+| `.\ws-switcher.exe logs [--lines 40]` | Display recent lines from `log.txt` |
 | `.\ws-switcher.exe install-task` | Install or update the silent Windows Task Scheduler job |
 | `.\ws-switcher.exe uninstall-task` | Remove the Windows Task Scheduler job |
 | `.\ws-switcher.exe check-update` | Manually check GitHub Releases for a newer version |

@@ -130,7 +130,7 @@ class Storage:
         self.accounts_path = self.data_dir / "accounts.txt"
         self.settings_path = self.data_dir / "settings.json"
         self.state_path = self.data_dir / "state.json"
-        self.log_path = self.data_dir / "switcher.log"
+        self.log_path = self.data_dir / "log.txt"
         self.lock_path = self.data_dir / "switcher.lock"
 
     def load_accounts(self) -> list[Account]:

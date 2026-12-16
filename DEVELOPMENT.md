@@ -31,6 +31,7 @@ windscribe-switcher/
 │   ├── cli.py            # CLI argument parser and commands
 │   ├── config.py         # Portable accounts.txt, settings.json, state.json, logging, lockfile
 │   ├── engine.py         # Multi-account switching logic, cooldowns, reconnect fallback
+│   ├── menu.py           # Interactive Modern Card console menu (double-click launch)
 │   ├── notify.py         # Native Windows Toast notifications (including full-screen urgent alerts)
 │   ├── parser.py         # `windscribe-cli status` parsing and error classification
 │   ├── scheduler.py      # Windows Task Scheduler XML generation and registration

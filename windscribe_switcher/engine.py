@@ -549,7 +549,7 @@ class FailoverEngine:
             self._notify_once(
                 "all_failed",
                 "Windscribe Switcher Failed",
-                "Could not switch to any backup account. Check switcher.log for details.",
+                "Could not switch to any backup account. Check log.txt for details.",
                 cooldown_minutes=60,
                 urgent=True,
             )

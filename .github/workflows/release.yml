@@ -82,12 +82,40 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $ver = $tag.TrimStart("v")
+
+          $changelogSection = @()
+          if (Test-Path "CHANGELOG.md") {
+            $inSection = $false
+            foreach ($line in (Get-Content "CHANGELOG.md" -Encoding utf8)) {
+              if ($line -match "^##\s+\[$([regex]::Escape($ver))\]") {
+                $inSection = $true
+                continue
+              }
+              if ($inSection -and $line -match "^##\s+") {
+                break
+              }
+              if ($inSection) {
+                $changelogSection += $line
+              }
+            }
+          }
+          $changelogBody = ($changelogSection -join "`n").Trim()
+
           $notesLines = @(
             "## Windscribe Switcher $tag (Windows)",
-            "",
-            "Portable Windows release (no Python installation required):",
+            ""
+          )
+          if ($changelogBody) {
+            $notesLines += "### What's New"
+            $notesLines += $changelogBody
+            $notesLines += ""
+          }
+          $notesLines += @(
+            "### Included Files",
             '- `ws-switcher.exe` — double-click interactive menu & full CLI (`status`, `switch`, `install-task`, `check-update`)',
             '- `ws-switcher-bg.exe` — windowless binary used silently by Windows Task Scheduler every 1 minute',
+            '- `accounts.txt` & `settings.json` — portable configuration files',
             '- `SHA256SUMS.txt` — verifiable archive checksum',
             "",
             "### Quick Start",
@@ -103,6 +131,7 @@ jobs:
           gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag "release\windscribe-switcher-windows-x64.zip" "release\SHA256SUMS.txt" --clobber
+            gh release edit $tag --title "Windscribe Switcher $tag" --notes-file $notesFile
           } else {
             gh release create $tag "release\windscribe-switcher-windows-x64.zip" "release\SHA256SUMS.txt" --title "Windscribe Switcher $tag" --notes-file $notesFile
           }

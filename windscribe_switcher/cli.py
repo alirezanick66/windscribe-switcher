@@ -123,7 +123,7 @@ def cmd_test_notify(args: argparse.Namespace, storage: Storage) -> int:
         else "Windows Toast notifications are working properly!",
         urgent=urgent,
     )
-    print("Notification sent." if ok else "Notification failed; check switcher.log.")
+    print("Notification sent." if ok else "Notification failed; check log.txt.")
     return 0 if ok else 1
 
 

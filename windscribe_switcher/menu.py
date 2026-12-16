@@ -226,7 +226,7 @@ def render_dashboard(
         ("2", "Full Status", "detailed VPN, accounts & task"),
         ("3", "Uninstall Auto-Task", "disable background switching"),
         ("4", "Switch Account Now", "switch to next available"),
-        ("5", "View Logs", "show recent switcher.log"),
+        ("5", "View Logs", "show recent log.txt"),
         ("6", "Check Updates", "check GitHub Releases"),
         ("7", "Test Notification", "test full-screen alert"),
     ]

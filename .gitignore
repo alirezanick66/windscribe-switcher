@@ -8,4 +8,6 @@ accounts.txt
 state.json
 *.log
 *.log.*
+log.txt
+log.txt.*
 *.lock

@@ -115,7 +115,7 @@ Germany - Frankfurt - Wurstchen (10 Gbps)
 | `.\ws-switcher.exe check [--dry-run]` | 执行一次检测（加 `--dry-run` 仅模拟不实际切换） |
 | `.\ws-switcher.exe switch [username]` | 手动切换到下一个账号或指定用户名 |
 | `.\ws-switcher.exe set-active <username>` | 若在客户端内手动切过账号，用于同步当前活跃账号记录 |
-| `.\ws-switcher.exe logs [--lines 40]` | 查看 `switcher.log` 最近日志 |
+| `.\ws-switcher.exe logs [--lines 40]` | 查看 `log.txt` 最近日志 |
 | `.\ws-switcher.exe install-task` | 安装或更新 Windows 定时任务 |
 | `.\ws-switcher.exe uninstall-task` | 删除 Windows 定时任务 |
 | `.\ws-switcher.exe check-update` | 手动检查 GitHub Releases 是否有新版本 |
