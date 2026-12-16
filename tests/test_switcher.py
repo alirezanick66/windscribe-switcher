@@ -29,7 +29,7 @@ class FakeNotifier:
     def __init__(self) -> None:
         self.sent: list[tuple[str, str]] = []
 
-    def send(self, title: str, message: str) -> bool:
+    def send(self, title: str, message: str, *, urgent: bool = False) -> bool:
         self.sent.append((title, message))
         return True
 
@@ -120,6 +120,13 @@ Internet:    Available
         assert usage is not None
         self.assertTrue(usage.unlimited)
         self.assertIsNone(usage.percent_used)
+
+    def test_parse_zero_bytes_usage(self) -> None:
+        usage = parse_data_usage("0 bytes / 10.00 GB")
+        assert usage is not None
+        self.assertFalse(usage.unlimited)
+        self.assertEqual(usage.used_mb, 0.0)
+        self.assertAlmostEqual(usage.percent_used or 0.0, 0.0, places=2)
 
     def test_classify_errors(self) -> None:
         self.assertEqual(classify_error_text("Error: You are out of data"), "out_of_data")

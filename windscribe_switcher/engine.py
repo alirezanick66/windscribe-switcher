@@ -185,12 +185,20 @@ class FailoverEngine:
             needs_manual_action=needs_manual_action,
         )
 
-    def _notify_once(self, key: str, title: str, message: str, cooldown_minutes: int = 60) -> None:
+    def _notify_once(
+        self,
+        key: str,
+        title: str,
+        message: str,
+        cooldown_minutes: int = 60,
+        *,
+        urgent: bool = False,
+    ) -> None:
         now = self._now()
         last_ts = parse_iso(self.state.notified_keys.get(key, ""))
         if last_ts is not None and (now - last_ts) < timedelta(minutes=cooldown_minutes):
             return
-        self.notifier.send(title, message)
+        self.notifier.send(title, message, urgent=urgent)
         self.state.notified_keys[key] = iso_format(now)
 
     def _ordered_candidates(self, exclude: set[str], target_username: Optional[str] = None) -> list[Account]:
@@ -401,6 +409,7 @@ class FailoverEngine:
                 "Windscribe Switcher: Action Required",
                 f"All backup accounts are exhausted or in cooldown. ({trigger_reason})",
                 cooldown_minutes=60,
+                urgent=True,
             )
             self.storage.save_state(self.state)
             return EngineOutcome(
@@ -426,6 +435,7 @@ class FailoverEngine:
                 self.notifier.send(
                     f"Windscribe: Check CAPTCHA ({user})",
                     "Login is waiting. Open the Windscribe window and slide the puzzle if shown.",
+                    urgent=True,
                 )
 
             self.logger.info("Logging in to '%s'...", candidate.username)
@@ -460,6 +470,7 @@ class FailoverEngine:
                         "Windscribe Switcher: CAPTCHA Required",
                         f"Account '{candidate.username}' requires manual CAPTCHA login.",
                         cooldown_minutes=60,
+                        urgent=True,
                     )
                 continue
 
@@ -518,6 +529,7 @@ class FailoverEngine:
             "Windscribe Switcher Failed",
             "Could not switch to any backup account. Check switcher.log for details.",
             cooldown_minutes=60,
+            urgent=True,
         )
         self.storage.save_state(self.state)
         return EngineOutcome(

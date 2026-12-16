@@ -112,11 +112,15 @@ def cmd_logs(args: argparse.Namespace, storage: Storage) -> int:
     return 0
 
 
-def cmd_test_notify(storage: Storage) -> int:
+def cmd_test_notify(args: argparse.Namespace, storage: Storage) -> int:
     logger = storage.create_logger(verbose=True)
+    urgent = bool(getattr(args, "urgent", False))
     ok = Notifier(enabled=True, logger=logger).send(
-        "Windscribe Switcher Test",
-        "Windows Toast notifications are working properly!",
+        "Windscribe Switcher Urgent Test" if urgent else "Windscribe Switcher Test",
+        "High-priority alert (breaks through full-screen Focus Assist)!"
+        if urgent
+        else "Windows Toast notifications are working properly!",
+        urgent=urgent,
     )
     print("Notification sent." if ok else "Notification failed; check switcher.log.")
     return 0 if ok else 1
@@ -169,7 +173,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_ut = sub.add_parser("uninstall-task", help="Remove Windows Task Scheduler background check")
     p_ut.add_argument("--task-name", type=str, default=DEFAULT_TASK_NAME, help="Task name")
 
-    sub.add_parser("test-notify", help="Send a test Windows Toast notification")
+    p_tn = sub.add_parser("test-notify", help="Send a test Windows Toast notification")
+    p_tn.add_argument("--urgent", action="store_true", help="Send high-priority alarm toast (breaks full-screen Focus Assist)")
     sub.add_parser("check-update", help="Check GitHub Releases for a newer version (read-only)")
 
     return parser
@@ -192,7 +197,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     if cmd == "logs":
         return cmd_logs(args, storage)
     if cmd == "test-notify":
-        return cmd_test_notify(storage)
+        return cmd_test_notify(args, storage)
     if cmd == "check-update":
         return cmd_check_update()
     if cmd == "install-task":

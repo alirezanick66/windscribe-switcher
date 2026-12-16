@@ -7,9 +7,9 @@
 [![CI](https://github.com/alirezanick66/windscribe-switcher/actions/workflows/ci.yml/badge.svg)](https://github.com/alirezanick66/windscribe-switcher/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/alirezanick66/windscribe-switcher)](https://github.com/alirezanick66/windscribe-switcher/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D6.svg)](#roadmap)
+[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6.svg)](#roadmap)
 
-Lightweight, portable, zero-dependency CLI tool for **automatically switching to a backup Windscribe VPN account** via `windscribe-cli`.
+Portable Windows tool for **automatically switching between multiple Windscribe VPN accounts** via `windscribe-cli` — no Python required.
 
 *Unofficial community tool — not affiliated with or endorsed by Windscribe.*
 
@@ -19,48 +19,38 @@ Lightweight, portable, zero-dependency CLI tool for **automatically switching to
 
 ## Features
 
-- **Automatic Data Quota Failover:** Switches to the next account in `accounts.txt` when usage reaches **`95%`** (configurable).
-- **Account Error Detection:** Automatically switches on account/login errors, unexpected logouts, or `You are out of data` — while safely **ignoring temporary network drops** (`Internet: Unavailable`, `SSL error`, `No API connectivity`).
-- **Respects Closed App:** Checks whether `Windscribe.exe` is running before calling `windscribe-cli`, so it never re-opens Windscribe after you close it.
-- **Preserves Firewall & Location:** Keeps the Windscribe firewall active (`logout on`) when enabled, and reconnects automatically to your previous server (or configured fallback `location` & `protocol`).
-- **CAPTCHA Alert:** If Windscribe prompts for a manual puzzle CAPTCHA during login, sends a Windows Toast notification after 12 seconds and waits up to 90 seconds so you can complete it and let auto-reconnect finish.
-- **Anti-Bounce Cooldown:** Prevents infinite switching loops when accounts are exhausted or unavailable.
-- **Silent 1-Minute Background Task:** One-command Windows Task Scheduler setup (`ws-switcher-bg.exe` or `pythonw.exe`) with zero flashing console windows.
-- **Read-Only Update Check:** Checks GitHub Releases once every 12 hours (or manually via `check-update`) and notifies you with the download link — never downloads or modifies binaries automatically.
+- **Automatic Data Quota Switching:** Automatically switches to the next account in `accounts.txt` when data usage reaches **`95%`** (configurable).
+- **Account Error Detection:** Switches automatically on account/login errors, unexpected logouts, or `You are out of data` — while ignoring temporary network drops (`Internet: Unavailable`, `SSL error`, `No API connectivity`).
+- **Preserves Firewall & Location:** Keeps the Windscribe firewall active (`logout on`) when enabled, and reconnects automatically to your previous server (or configured `location` & `protocol`).
+- **High-Priority CAPTCHA Alert:** If Windscribe prompts for a manual puzzle CAPTCHA during login, displays a high-priority Windows notification (visible even in full-screen mode) after 12 seconds and waits up to 90 seconds so auto-reconnect completes once solved.
+- **Anti-Bounce Cooldown:** Prevents switching loops when accounts are exhausted or require attention.
+- **Silent 1-Minute Background Task:** One-command Windows Task Scheduler setup using a windowless background binary (`ws-switcher-bg.exe`) with zero flashing console windows.
+- **Read-Only Update Check:** Checks GitHub Releases once every 12 hours (or manually via `check-update`) and notifies you with the download link — never downloads or modifies files automatically.
 
 ## Prerequisites
 
-- **Windows 10 / 11** *(Linux & macOS support coming soon — see [Roadmap](#roadmap))*
+- **Windows 10 / 11 (64-bit)**
 - **Windscribe Desktop 2.25+** installed (`C:\Program Files\Windscribe\windscribe-cli.exe`)
-- **Python 3.10+** *(only if running from source; not needed for the portable `.exe` release)*
 
 ## Quick Start
 
-### Option 1: Portable Windows Release (No Python Required)
 1. Download `windscribe-switcher-windows-x64.zip` from [GitHub Releases](https://github.com/alirezanick66/windscribe-switcher/releases) and extract it to any folder.
-2. Copy `accounts.example.txt` to `accounts.txt` and add your Windscribe accounts in priority order (`username:password` — **use your username, not email**):
+2. Copy `accounts.example.txt` to `accounts.txt` and list your Windscribe accounts in priority order (`username:password` — **use your username, not email**):
    ```text
-   primary_username:primary_password
-   backup_username:backup_password
+   account1_username:account1_password
+   account2_username:account2_password
+   account3_username:account3_password
    ```
-   *(Lines starting with `#` are ignored — handy for temporarily disabling an account.)*
-3. Register the silent 1-minute Windows Task Scheduler job:
+3. Install the silent 1-minute background check:
    ```powershell
    .\ws-switcher.exe install-task
    ```
 
-### Option 2: Run from Python Source (Zero Dependencies)
-```powershell
-git clone https://github.com/alirezanick66/windscribe-switcher.git
-cd windscribe-switcher
-copy accounts.example.txt accounts.txt
-# Edit accounts.txt with your username:password lines
-.\ws-switcher.cmd install-task
-```
+Done! You can check the live status anytime with `.\ws-switcher.exe status`.
 
 ## Configuration (`settings.json`)
 
-All settings live in a portable `settings.json` right next to the tool:
+All settings live in `settings.json` right next to `ws-switcher.exe`:
 
 | Key | Default | Description |
 |---|---|---|
@@ -69,9 +59,8 @@ All settings live in a portable `settings.json` right next to the tool:
 | `location` | `"best"` | Target location after switching |
 | `preserve_location` | `true` | Try reconnecting to the previous location first (`false` = always use `location`) |
 | `interval_minutes` | `1` | Task Scheduler check interval in minutes |
-| `notifications` | `true` | Enable native Windows Toast notifications |
-| `check_updates` | `true` | Read-only check against GitHub Releases every 12 hours |
-| `skip_when_app_not_running` | `true` | Skip checks when `Windscribe.exe` is closed |
+| `notifications` | `true` | Enable Windows Toast notifications |
+| `check_updates` | `true` | Read-only check against GitHub Releases every 12 hours (`false` = 100% offline) |
 
 ### `protocol` Examples
 Case-insensitive; port is optional (`protocol` or `protocol:port`):
@@ -111,33 +100,43 @@ To always connect specifically to `Sausage Party` after switching:
 
 ## CLI Commands
 
-Use `.\ws-switcher.exe` (portable release) or `.\ws-switcher.cmd` (Python source):
-
 | Command | Description |
 |---|---|
-| `status` | Show live Windscribe status, loaded accounts, remaining data, and scheduled task |
-| `check [--dry-run]` | Run one check and switch if triggered (`--dry-run` simulates without switching) |
-| `switch [username]` | Manually switch to the next account or a specific username |
-| `set-active <username>` | Sync active account state if you switched manually in the Windscribe GUI |
-| `logs [--lines 40]` | Display recent lines from `switcher.log` |
-| `install-task` | Install or update the silent Windows Task Scheduler job |
-| `uninstall-task` | Remove the Windows Task Scheduler job |
-| `check-update` | Manually check GitHub Releases for a newer version |
-| `test-notify` | Send a test Windows Toast notification |
+| `.\ws-switcher.exe status` | Show live Windscribe status, loaded accounts, remaining data, and task status |
+| `.\ws-switcher.exe check [--dry-run]` | Run one check and switch if triggered (`--dry-run` simulates without switching) |
+| `.\ws-switcher.exe switch [username]` | Manually switch to the next account or a specific username |
+| `.\ws-switcher.exe set-active <username>` | Sync active account state if you switched manually in the Windscribe app |
+| `.\ws-switcher.exe logs [--lines 40]` | Display recent lines from `switcher.log` |
+| `.\ws-switcher.exe install-task` | Install or update the silent Windows Task Scheduler job |
+| `.\ws-switcher.exe uninstall-task` | Remove the Windows Task Scheduler job |
+| `.\ws-switcher.exe check-update` | Manually check GitHub Releases for a newer version |
+| `.\ws-switcher.exe test-notify [--urgent]` | Test standard or full-screen high-priority Windows notifications |
+
+## FAQ
+
+- **How do I temporarily disable an account?**
+  Add `#` at the start of its line in `accounts.txt`.
+- **Do I need to restart anything after editing `accounts.txt` or `settings.json`?**
+  No — both files are read fresh on every check cycle.
+- **How do I keep my configuration when updating to a new release?**
+  Keep your `accounts.txt` and `settings.json`, and extract the new release files over the rest of the folder.
 
 ## Security & Caveats
 
-- **Local Credentials:** Passwords in `accounts.txt` are stored locally on your machine and passed to `windscribe-cli login` exclusively via `stdin` (never as command-line arguments or in logs). Keep `accounts.txt` private and never commit it to Git (it is in `.gitignore`).
-- **Minimal Network Footprint:** The only outbound network request this tool makes is an optional, read-only `GET` to GitHub's public Releases API once every 12 hours (`check_updates: true`). No telemetry or user data is ever sent, and no files are ever downloaded automatically. Set `"check_updates": false` to make it 100% offline.
-- **CAPTCHA:** Windscribe may occasionally show an interactive puzzle CAPTCHA (especially after rapid back-to-back logins). This tool does **not** bypass CAPTCHAs; it notifies you so you can solve it manually in the Windscribe window.
-- **Windows Defender / SmartScreen:** Unsigned PyInstaller `.exe` builds can occasionally trigger antivirus false positives. Every release is built transparently by GitHub Actions with verifiable `SHA256SUMS.txt` hashes — or you can run directly from the zero-dependency Python source.
+- **Local Credentials:** Passwords in `accounts.txt` stay locally on your machine and are passed to `windscribe-cli login` exclusively via `stdin` (never as command-line arguments or in logs). Keep `accounts.txt` private.
+- **Minimal Network Footprint:** The only outbound request this tool makes is an optional, read-only `GET` to GitHub's public Releases API once every 12 hours (`check_updates: true`). No telemetry is sent, and no files are downloaded automatically. Set `"check_updates": false` to run 100% offline.
+- **CAPTCHA:** Windscribe may occasionally show an interactive puzzle CAPTCHA (especially after rapid back-to-back logins). This tool does **not** bypass CAPTCHAs; it alerts you so you can solve it manually in the Windscribe window.
+- **Windows Defender / SmartScreen:** Unsigned PyInstaller `.exe` builds can occasionally trigger antivirus false positives. Every release is built transparently by GitHub Actions with verifiable `SHA256SUMS.txt` hashes — or you can run directly from Python source.
 
 ## Roadmap
 
-- [x] **Windows** (Portable `.exe` + Python source + Task Scheduler + Toast notifications)
-- [ ] **Linux** (`systemd` user timer / `cron` + `notify-send`) — *coming soon*
-- [ ] **macOS** (`launchd` agent + `osascript` notifications) — *coming soon*
-- [ ] Optional tunnel connectivity health checks
+- [x] **Windows** (10 / 11, 64-bit)
+- [ ] **Linux** *(coming soon)*
+- [ ] **macOS** *(coming soon)*
+
+## Development
+
+Want to run directly from Python source (zero dependencies), run tests, or contribute? See [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## License
 
