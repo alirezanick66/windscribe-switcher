@@ -14,7 +14,7 @@ from unittest import mock
 
 from windscribe_switcher.config import Account, AppState, FailedAccountInfo, Settings, Storage, parse_accounts_text
 from windscribe_switcher.engine import FailoverEngine, evaluate_status
-from windscribe_switcher.menu import render_dashboard, run_interactive_menu, strip_ansi
+from windscribe_switcher.menu import render_dashboard, render_settings_card, run_interactive_menu, run_settings_menu, strip_ansi
 from windscribe_switcher.notify import _build_toast_ps_script
 from windscribe_switcher.parser import (
     classify_error_text,
@@ -24,7 +24,12 @@ from windscribe_switcher.parser import (
 )
 from windscribe_switcher.scheduler import build_task_xml, resolve_background_command
 from windscribe_switcher.updater import ReleaseInfo, check_for_update_if_due, is_newer_version, parse_semver
-from windscribe_switcher.windscribe import CommandResult, is_process_running
+from windscribe_switcher.windscribe import (
+    CommandResult,
+    is_process_running,
+    parse_locations_output,
+    parse_ports_output,
+)
 
 
 class FakeNotifier:
@@ -597,12 +602,81 @@ class MenuRenderTests(unittest.TestCase):
                 mock.patch("windscribe_switcher.menu._pause_for_enter"),
                 mock.patch("windscribe_switcher.menu.query_task_status", return_value=(False, "")),
                 mock.patch("windscribe_switcher.menu.WindscribeCLI.is_app_running", return_value=False),
-                mock.patch("builtins.input", side_effect=["4", "2", "4", "", "4", "0", "0"]),
+                mock.patch("builtins.input", side_effect=["3", "2", "3", "", "3", "0", "0"]),
                 mock.patch("builtins.print"),
             ):
                 rc = run_interactive_menu(storage, handlers={"switch": fake_switch})
             self.assertEqual(rc, 0)
             self.assertEqual(picked, ["user2", None])
+
+    def test_settings_card_aligns_and_submenu_saves_cli_protocol_and_location(self) -> None:
+        for pres in (True, False):
+            card = strip_ansi(
+                render_settings_card(
+                    Settings(
+                        protocol="wireguard:65142",
+                        location="Sausage Party",
+                        preserve_location=pres,
+                    )
+                )
+            )
+            for line in card.splitlines():
+                self.assertEqual(len(line), 66, f"Misaligned settings row ({len(line)}): {line!r}")
+
+        sample_locs = parse_locations_output(
+            "Best Location - 1984 (10 Gbps)\n"
+            "Germany - Frankfurt - Castle (Pro) (10 Gbps)\n"
+            "Germany - Frankfurt - Sausage Party (10 Gbps)\n"
+            "Netherlands - Amsterdam - Tulip (10 Gbps)\n"
+        )
+        self.assertEqual(len(sample_locs), 3)
+        self.assertTrue(sample_locs[0].is_pro)
+        self.assertEqual(sample_locs[1].nickname, "Sausage Party")
+        self.assertEqual(parse_ports_output("443, 80, 53, 123, 1194, 65142\n"), ["443", "80", "53", "123", "1194", "65142"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = Storage(Path(tmp))
+            storage.save_settings(Settings(protocol="ikev2:500", location="best", preserve_location=True))
+
+            fake_cli = mock.MagicMock()
+            fake_cli.is_app_running.return_value = True
+            fake_cli.ports.return_value = (CommandResult(0, "443, 80", ""), ["443", "80"])
+            fake_cli.locations.return_value = (CommandResult(0, "", ""), sample_locs)
+            fake_cli.connect.return_value = CommandResult(0, "Connected", "")
+            fake_cli.status.return_value = (
+                CommandResult(0, "", ""),
+                parse_status_output("Login: Logged in\nConnection: Connected to Frankfurt - Sausage Party\nProtocol: WireGuard:443\n"),
+            )
+
+            # Sequence:
+            # 1 -> Protocol -> 1 (WireGuard) -> 1 (port 443) -> "" (No reconnect now)
+            # 2 -> Location -> 2 (Free) -> 1 (Sausage Party) -> 1 (Turn Preserve OFF) -> "1" (Yes reconnect now!)
+            # 3 -> Toggle Preserve back ON
+            # 0 -> Back
+            with (
+                mock.patch("windscribe_switcher.menu._clear_screen"),
+                mock.patch("windscribe_switcher.menu._pause_for_enter"),
+                mock.patch("builtins.input", side_effect=["1", "1", "1", "", "2", "2", "1", "1", "1", "3", "0"]),
+                mock.patch("builtins.print"),
+            ):
+                run_settings_menu(storage, fake_cli)
+
+            saved = storage.load_settings()
+            self.assertEqual(saved.protocol, "wireguard:443")
+            self.assertEqual(saved.location, "Sausage Party")
+            self.assertTrue(saved.preserve_location)
+            fake_cli.connect.assert_called_once_with("Sausage Party", "wireguard:443")
+
+            # Single-port protocol (e.g., IKEv2 -> ["500"]) auto-saves as "ikev2:500" with port included
+            fake_cli.ports.return_value = (CommandResult(0, "500", ""), ["500"])
+            with (
+                mock.patch("windscribe_switcher.menu._clear_screen"),
+                mock.patch("windscribe_switcher.menu._pause_for_enter"),
+                mock.patch("builtins.input", side_effect=["1", "2", "", "0"]),
+                mock.patch("builtins.print"),
+            ):
+                run_settings_menu(storage, fake_cli)
+            self.assertEqual(storage.load_settings().protocol, "ikev2:500")
 
 
 class ProcessCheckTests(unittest.TestCase):

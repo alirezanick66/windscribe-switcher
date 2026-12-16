@@ -24,7 +24,7 @@ Portable Windows tool for **automatically switching between multiple Windscribe 
 - **Preserves Firewall & Location:** Keeps the Windscribe firewall active (`logout on`) when enabled, and reconnects automatically to your previous server (or configured `location` & `protocol`).
 - **High-Priority CAPTCHA Alert:** If Windscribe prompts for a manual puzzle CAPTCHA during login, displays a high-priority Windows notification (visible even in full-screen mode) after 12 seconds and waits up to 90 seconds so auto-reconnect completes once solved.
 - **Anti-Bounce Cooldown:** Prevents switching loops when accounts are exhausted or require attention.
-- **Interactive Double-Click Menu:** Double-click `ws-switcher.exe` for a live dashboard showing VPN status, data quota bar, account states, and one-key actions (`[1]` to install auto-task).
+- **Interactive Double-Click Menu:** Double-click `ws-switcher.exe` for a live dashboard with VPN status, quota bar, account picker, and built-in **Settings** (pick live protocols/ports and locations directly from `windscribe-cli`, with optional immediate reconnect).
 - **Silent 1-Minute Background Task:** One-command Windows Task Scheduler setup using a windowless background binary (`ws-switcher-bg.exe`) with zero flashing console windows.
 - **Read-Only Update Check:** Checks GitHub Releases once every 12 hours (or manually via `check-update`) and notifies you with the download link — never downloads or modifies files automatically.
 
@@ -59,7 +59,7 @@ Done! You can double-click `ws-switcher.exe` anytime for the interactive menu, o
 
 ## Configuration (`settings.json`)
 
-All settings live in `settings.json` right next to `ws-switcher.exe`:
+You can change **Protocol**, **Location**, and **Preserve Location** directly from the interactive menu (`[4] Settings`), or edit `settings.json` right next to `ws-switcher.exe`:
 
 | Key | Default | Description |
 |---|---|---|

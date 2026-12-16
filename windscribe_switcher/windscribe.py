@@ -10,6 +10,7 @@ import threading
 import time
 from ctypes import wintypes
 from dataclasses import dataclass
+import re
 from typing import Callable, Optional
 
 from .parser import WindscribeStatus, contains_any, parse_status_output
@@ -84,6 +85,79 @@ class CommandResult:
     @property
     def ok(self) -> bool:
         return self.returncode == 0
+
+
+@dataclass
+class LocationEntry:
+    region: str
+    city: str
+    nickname: str
+    is_pro: bool
+    raw: str
+
+    @property
+    def display_label(self) -> str:
+        pro_tag = " (Pro)" if self.is_pro else ""
+        if self.city and self.city != self.nickname:
+            return f"{self.region} - {self.city} - {self.nickname}{pro_tag}"
+        return f"{self.region} - {self.nickname}{pro_tag}"
+
+    @property
+    def short_label(self) -> str:
+        pro_tag = " (Pro)" if self.is_pro else ""
+        if self.city and self.city != self.nickname:
+            return f"{self.city} - {self.nickname}{pro_tag}"
+        return f"{self.nickname}{pro_tag}"
+
+
+_LOC_META_RE = re.compile(r"\s*\((?:pro|\d+(?:\.\d+)?\s*[gm]bps)\)", re.IGNORECASE)
+
+
+def parse_ports_output(output: str) -> list[str]:
+    """Parse `windscribe-cli ports <protocol>` output like '443, 80, 53, 123, 1194, 65142'."""
+    ports: list[str] = []
+    for token in re.split(r"[\s,]+", output or ""):
+        token = token.strip()
+        if token.isdigit() and token not in ports:
+            ports.append(token)
+    return ports
+
+
+def parse_locations_output(output: str) -> list[LocationEntry]:
+    """Parse `windscribe-cli locations` lines into structured LocationEntry items.
+
+    Skips the synthetic 'Best Location' row (handled explicitly as 'best').
+    """
+    entries: list[LocationEntry] = []
+    for raw_line in (output or "").splitlines():
+        line = raw_line.strip()
+        if not line or " - " not in line:
+            continue
+        if line.lower().startswith("best location"):
+            continue
+        is_pro = "(pro)" in line.lower()
+        cleaned = _LOC_META_RE.sub("", line).strip()
+        parts = [p.strip() for p in cleaned.split(" - ") if p.strip()]
+        if len(parts) >= 3:
+            region = parts[0]
+            city = parts[1]
+            nickname = " - ".join(parts[2:])
+        elif len(parts) == 2:
+            region = parts[0]
+            city = parts[1]
+            nickname = parts[1]
+        else:
+            continue
+        entries.append(
+            LocationEntry(
+                region=region,
+                city=city,
+                nickname=nickname,
+                is_pro=is_pro,
+                raw=line,
+            )
+        )
+    return entries
 
 
 def find_windscribe_cli(configured_path: Optional[str] = None) -> str:
@@ -293,3 +367,15 @@ class WindscribeCLI:
         if protocol:
             args.append(protocol)
         return self._run(args, timeout=timeout)
+
+    def ports(self, protocol: str, timeout: int = 15) -> tuple[CommandResult, list[str]]:
+        res = self._run(["ports", protocol], timeout=timeout)
+        if not res.ok:
+            return res, []
+        return res, parse_ports_output(res.stdout)
+
+    def locations(self, timeout: int = 20) -> tuple[CommandResult, list[LocationEntry]]:
+        res = self._run(["locations"], timeout=timeout)
+        if not res.ok:
+            return res, []
+        return res, parse_locations_output(res.stdout)
