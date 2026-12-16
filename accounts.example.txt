@@ -1,6 +1,12 @@
 # Put your Windscribe accounts here in priority order (one per line):
-# username:password
-# Lines starting with # are ignored (useful to temporarily disable an account).
-
-your_primary_username:your_primary_password
-your_backup_username:your_backup_password
+#   username:password
+#
+# Important:
+# - Use your Windscribe USERNAME (NOT your email address).
+# - Lines starting with # are ignored (add # to temporarily disable an account).
+#
+# Example (add your real accounts below without #):
+# username1:password1
+# username2:password2
+# username3:password3
+# username4:password4

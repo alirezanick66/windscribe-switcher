@@ -14,6 +14,7 @@ from unittest import mock
 
 from windscribe_switcher.config import AppState, Settings, Storage, parse_accounts_text
 from windscribe_switcher.engine import FailoverEngine, evaluate_status
+from windscribe_switcher.notify import _build_toast_ps_script
 from windscribe_switcher.parser import (
     classify_error_text,
     extract_connect_candidates,
@@ -28,9 +29,11 @@ from windscribe_switcher.windscribe import CommandResult, is_process_running
 class FakeNotifier:
     def __init__(self) -> None:
         self.sent: list[tuple[str, str]] = []
+        self.urgent_flags: list[bool] = []
 
     def send(self, title: str, message: str, *, urgent: bool = False) -> bool:
         self.sent.append((title, message))
+        self.urgent_flags.append(urgent)
         return True
 
 
@@ -92,6 +95,11 @@ invalid_line_no_colon
         self.assertEqual(accs[0].password, "pass:with:colons")
         self.assertEqual(accs[1].username, "user2")
         self.assertEqual(accs[1].password, "simplepass")
+
+    def test_parse_accounts_only_comments_returns_empty(self) -> None:
+        template_path = Path(__file__).resolve().parent.parent / "accounts.example.txt"
+        accs = parse_accounts_text(template_path.read_text(encoding="utf-8"))
+        self.assertEqual(accs, [])
 
 
 class ParserTests(unittest.TestCase):
@@ -362,6 +370,61 @@ Internet:    Available
             state = storage.load_state()
             self.assertIn("user1", state.failed_accounts)
             self.assertNotIn("user2", state.failed_accounts)
+
+    def test_quota_switch_captcha_timeout_notifies_urgent_and_falls_back_to_third(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = self._make_storage(tmp, "user1:p1\nuser2:p2\nuser3:p3\n")
+            quota_hit = "Login:       Logged in\nConnection:  Connected to Frankfurt - Wurstchen\nData usage:  9.60 GB / 10.00 GB\nInternet:    Available\n"
+            fresh_acc = "Login:       Logged in\nConnection:  Disconnected\nData usage:  0 bytes / 10.00 GB\nInternet:    Available\n"
+            connected = "Login:       Logged in\nConnection:  Connected to Frankfurt - Wurstchen\nData usage:  0 bytes / 10.00 GB\nInternet:    Available\n"
+            cli = FakeWindscribeCLI(
+                statuses=[
+                    (CommandResult(0, quota_hit, ""), quota_hit),
+                    (CommandResult(0, fresh_acc, ""), fresh_acc),
+                    (CommandResult(0, connected, ""), connected),
+                ],
+                login_results={
+                    "user2": CommandResult(
+                        124,
+                        "Logging in\n",
+                        "windscribe-cli login timed out (possible CAPTCHA puzzle waiting in Windscribe GUI)",
+                    ),
+                    "user3": CommandResult(0, "Logged in", ""),
+                },
+            )
+            notifier = FakeNotifier()
+            engine = FailoverEngine(
+                storage=storage,
+                cli=cli,
+                notifier=notifier,
+                logger=self._null_logger(),
+                sleep_fn=lambda _: None,
+            )
+            outcome = engine.run_check()
+            self.assertEqual(outcome.action, "switched")
+            self.assertEqual(outcome.to_account, "user3")
+            self.assertEqual(notifier.urgent_flags, [True, False])  # Urgent CAPTCHA toast + normal switch toast
+            state = storage.load_state()
+            self.assertEqual(state.failed_accounts["user2"].category, "captcha_required")
+            self.assertTrue(state.failed_accounts["user2"].needs_manual_action)
+
+
+class NotifyScriptTests(unittest.TestCase):
+    def test_urgent_and_normal_toast_script_format(self) -> None:
+        import base64
+
+        urgent_ps = _build_toast_ps_script("CAPTCHA", "Solve puzzle", urgent=True)
+        self.assertIn("ToastNotificationPriority]::High", urgent_ps)
+        self.assertIn("Windows Message Nudge.wav", urgent_ps)
+        # Verify decoded Base64 XML contains alarm scenario and silent audio
+        b64 = urgent_ps.split("FromBase64String('", 1)[1].split("'", 1)[0]
+        xml = base64.b64decode(b64).decode("utf-8")
+        self.assertIn("scenario='alarm'", xml)
+        self.assertIn("silent='true'", xml)
+
+        normal_ps = _build_toast_ps_script("Switched", "Done", urgent=False)
+        self.assertNotIn("ToastNotificationPriority]::High", normal_ps)
+        self.assertNotIn("Windows Message Nudge.wav", normal_ps)
 
 
 class ProcessCheckTests(unittest.TestCase):

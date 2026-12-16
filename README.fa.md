@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6.svg)](#نقشه-راه-roadmap)
 
-ابزار پرتابل ویندوز برای **جابه‌جایی خودکار بین چند اکانت Windscribe VPN** از طریق `windscribe-cli` — بدون نیاز به نصب Python.
+ابزار پرتابل ویندوز برای **جابه‌جایی خودکار بین چند اکانت Windscribe VPN** از طریق `windscribe-cli`.
 
 *ابزار غیررسمی و متن‌باز — بدون وابستگی به شرکت Windscribe.*
 
@@ -33,7 +33,7 @@
 ## راه‌اندازی سریع
 
 1. فایل `windscribe-switcher-windows-x64.zip` را از بخش [GitHub Releases](https://github.com/alirezanick66/windscribe-switcher/releases) دانلود و در یک پوشه Extract کنید.
-2. فایل `accounts.example.txt` را با نام `accounts.txt` کپی کنید و اکانت‌های خود را به ترتیب اولویت وارد کنید (**حتماً Username وارد کنید، نه Email**):
+2. فایل `accounts.txt` را باز کنید و اکانت‌های خود را به ترتیب اولویت وارد کنید (**حتماً Username وارد کنید، نه Email**):
    ```text
    username1:password1
    username2:password2
@@ -44,7 +44,11 @@
    .\ws-switcher.exe install-task
    ```
 
-تمام! هر زمان می‌توانید با `.\ws-switcher.exe status` وضعیت زنده را ببینید.
+تمام! هر زمان می‌توانید با `.\ws-switcher.exe status` وضعیت زنده را ببینید:
+
+<p align="center">
+  <img src="docs/status-preview.svg" alt="پیش‌نمایش خروجی ws-switcher.exe status" width="760">
+</p>
 
 ## تنظیمات (`settings.json`)
 تنظیمات ساده و قابل ویرایش کنار فایل `ws-switcher.exe` هستند:

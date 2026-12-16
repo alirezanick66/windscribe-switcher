@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6.svg)](#路线图-roadmap)
 
-便携式 Windows 工具，通过 `windscribe-cli` 实现 **Windscribe VPN 多账号自动切换** —— 无需安装 Python，解压即用。
+便携式 Windows 工具，通过 `windscribe-cli` 实现 **Windscribe VPN 多账号自动切换**。
 
 *非官方开源工具 —— 与 Windscribe 官方无任何隶属关系。*
 
@@ -35,7 +35,7 @@
 ## 快速开始
 
 1. 前往 [GitHub Releases](https://github.com/alirezanick66/windscribe-switcher/releases) 下载 `windscribe-switcher-windows-x64.zip` 并解压到任意目录。
-2. 将 `accounts.example.txt` 复制为 `accounts.txt`，按优先级填入账号（格式为 `username:password` —— **请填写用户名，不要填写邮箱**）：
+2. 打开 `accounts.txt`，按优先级填入账号（格式为 `username:password` —— **请填写用户名，不要填写邮箱**）：
    ```text
    username1:password1
    username2:password2
@@ -46,7 +46,11 @@
    .\ws-switcher.exe install-task
    ```
 
-完成！随时运行 `.\ws-switcher.exe status` 查看实时状态。
+完成！随时运行 `.\ws-switcher.exe status` 查看实时状态：
+
+<p align="center">
+  <img src="docs/status-preview.svg" alt="ws-switcher.exe status 输出预览" width="760">
+</p>
 
 ## 配置说明（`settings.json`）
 

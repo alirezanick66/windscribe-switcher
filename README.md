@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6.svg)](#roadmap)
 
-Portable Windows tool for **automatically switching between multiple Windscribe VPN accounts** via `windscribe-cli` — no Python required.
+Portable Windows tool for **automatically switching between multiple Windscribe VPN accounts** via `windscribe-cli`.
 
 *Unofficial community tool — not affiliated with or endorsed by Windscribe.*
 
@@ -35,18 +35,22 @@ Portable Windows tool for **automatically switching between multiple Windscribe 
 ## Quick Start
 
 1. Download `windscribe-switcher-windows-x64.zip` from [GitHub Releases](https://github.com/alirezanick66/windscribe-switcher/releases) and extract it to any folder.
-2. Copy `accounts.example.txt` to `accounts.txt` and list your Windscribe accounts in priority order (`username:password` — **use your username, not email**):
+2. Open `accounts.txt` and list your Windscribe accounts in priority order (`username:password` — **use your username, not email**):
    ```text
-   account1_username:account1_password
-   account2_username:account2_password
-   account3_username:account3_password
+   username1:password1
+   username2:password2
+   username3:password3
    ```
 3. Install the silent 1-minute background check:
    ```powershell
    .\ws-switcher.exe install-task
    ```
 
-Done! You can check the live status anytime with `.\ws-switcher.exe status`.
+Done! Check the live status anytime with `.\ws-switcher.exe status`:
+
+<p align="center">
+  <img src="docs/status-preview.svg" alt="ws-switcher.exe status output preview" width="760">
+</p>
 
 ## Configuration (`settings.json`)
 
