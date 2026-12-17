@@ -1,4 +1,4 @@
-"""Top-level entry point for PyInstaller Windows executable builds."""
+"""Top-level entry point for PyInstaller portable executable builds (Windows & Linux)."""
 
 from windscribe_switcher.cli import main
 

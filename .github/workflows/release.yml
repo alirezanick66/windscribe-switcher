@@ -1,4 +1,4 @@
-name: Release Windows Portable EXE
+name: Release Portable Binaries (Windows & Linux)
 
 on:
   push:
@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v1.0.0)"
+        description: "Release tag (e.g. v1.2.0)"
         required: true
-        default: "v1.0.0"
+        default: "v1.2.0"
 
 permissions:
   contents: write
@@ -66,72 +66,149 @@ jobs:
             throw "ws-switcher-bg.exe failed with exit code $($proc.ExitCode)"
           }
 
-      - name: Package ZIP and generate SHA256SUMS.txt
+      - name: Package Windows ZIP
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "release" | Out-Null
-          $zipPath = "release\windscribe-switcher-windows-x64.zip"
-          Compress-Archive -Path "dist\ws-switcher\*" -DestinationPath $zipPath -Force
-          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  windscribe-switcher-windows-x64.zip" | Out-File -FilePath "release\SHA256SUMS.txt" -Encoding ascii -NoNewline
-          Get-Content "release\SHA256SUMS.txt"
+          Compress-Archive -Path "dist\ws-switcher\*" -DestinationPath "release\windscribe-switcher-windows-x64.zip" -Force
 
-      - name: Create or update GitHub Release
-        shell: pwsh
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: release/windscribe-switcher-windows-x64.zip
+
+  build-linux:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run unit tests & launcher check
+        run: |
+          bash -n ws-switcher.sh
+          python -m unittest discover -s tests -v
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller
+
+      - name: Build Linux portable executable
+        run: |
+          pyinstaller --onedir --console --name ws-switcher --noconfirm \
+            --exclude-module tkinter \
+            --exclude-module unittest \
+            --exclude-module pydoc \
+            --exclude-module doctest \
+            --exclude-module sqlite3 \
+            --exclude-module xmlrpc \
+            --exclude-module pdb \
+            --exclude-module lib2to3 \
+            entrypoint.py
+
+          cp accounts.example.txt dist/ws-switcher/accounts.txt
+          cp LICENSE dist/ws-switcher/LICENSE
+          python -c "import json; d = json.load(open('settings.json', encoding='utf-8')); d['windscribe_cli_path'] = ''; json.dump(d, open('dist/ws-switcher/settings.json', 'w', encoding='utf-8'), indent=2); open('dist/ws-switcher/settings.json', 'a', encoding='utf-8').write('\n')"
+          chmod +x dist/ws-switcher/ws-switcher
+
+      - name: Smoke test Linux executable
+        run: |
+          ./dist/ws-switcher/ws-switcher --version
+          ./dist/ws-switcher/ws-switcher --help
+
+      - name: Package Linux tar.gz
+        run: |
+          mkdir -p release
+          tar -czf release/windscribe-switcher-linux-x64.tar.gz -C dist/ws-switcher .
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-release
+          path: release/windscribe-switcher-linux-x64.tar.gz
+
+  publish-release:
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Generate unified SHA256SUMS.txt
+        run: |
+          cd release
+          sha256sum windscribe-switcher-windows-x64.zip windscribe-switcher-linux-x64.tar.gz > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Build release notes and publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
-          $ver = $tag.TrimStart("v")
+          TAG=$([ "$EVENT_NAME" = "workflow_dispatch" ] && echo "$INPUT_TAG" || echo "$REF_NAME")
+          python3 - "$TAG" <<'PYEOF'
+          import pathlib, re, sys
 
-          $changelogSection = @()
-          if (Test-Path "CHANGELOG.md") {
-            $inSection = $false
-            foreach ($line in (Get-Content "CHANGELOG.md" -Encoding utf8)) {
-              if ($line -match "^##\s+\[$([regex]::Escape($ver))\]") {
-                $inSection = $true
-                continue
-              }
-              if ($inSection -and $line -match "^##\s+") {
-                break
-              }
-              if ($inSection) {
-                $changelogSection += $line
-              }
-            }
-          }
-          $changelogBody = ($changelogSection -join "`n").Trim()
+          tag = sys.argv[1]
+          ver = tag.lstrip("v")
+          changelog_lines = []
+          cl_path = pathlib.Path("CHANGELOG.md")
+          if cl_path.exists():
+              in_sec = False
+              for line in cl_path.read_text(encoding="utf-8").splitlines():
+                  if re.match(rf"^##\s+\[{re.escape(ver)}\]", line):
+                      in_sec = True
+                      continue
+                  if in_sec and re.match(r"^##\s+", line):
+                      break
+                  if in_sec:
+                      changelog_lines.append(line)
+          body = "\n".join(changelog_lines).strip()
 
-          $notesLines = @(
-            "## Windscribe Switcher $tag (Windows)",
-            ""
-          )
-          if ($changelogBody) {
-            $notesLines += "### What's New"
-            $notesLines += $changelogBody
-            $notesLines += ""
-          }
-          $notesLines += @(
-            "### Included Files",
-            '- `ws-switcher.exe` — double-click interactive menu & full CLI (`status`, `switch`, `install-task`, `check-update`)',
-            '- `ws-switcher-bg.exe` — windowless binary used silently by Windows Task Scheduler every 1 minute',
-            '- `accounts.txt` & `settings.json` — portable configuration files',
-            '- `SHA256SUMS.txt` — verifiable archive checksum',
-            "",
-            "### Quick Start",
-            '1. Extract `windscribe-switcher-windows-x64.zip`.',
-            '2. Open `accounts.txt` and add your `username:password` lines.',
-            '3. Double-click `ws-switcher.exe` and press `1` to install the silent background task *(or run `.\ws-switcher.exe install-task` in PowerShell)*.',
-            "",
-            "*Note: Unsigned PyInstaller binaries may occasionally trigger Windows Defender false positives. You can verify `SHA256SUMS.txt` or run directly from the zero-dependency Python source.*"
-          )
-          $notesFile = "release\release_notes.md"
-          Set-Content -Path $notesFile -Value ($notesLines -join "`n") -Encoding utf8
+          parts = [f"## Windscribe Switcher {tag} (Windows & Linux)", ""]
+          if body:
+              parts += ["### What's New", body, ""]
+          parts += [
+              "### Downloads",
+              "- **`windscribe-switcher-windows-x64.zip`** — Windows 10/11 portable (`ws-switcher.exe`, windowless `ws-switcher-bg.exe`, `accounts.txt`, `settings.json`)",
+              "- **`windscribe-switcher-linux-x64.tar.gz`** — Linux 64-bit portable (`ws-switcher`, `accounts.txt`, `settings.json`; `glibc >= 2.35`)",
+              "- **`SHA256SUMS.txt`** — verifiable SHA-256 checksums for all archives",
+              "",
+              "### Quick Start",
+              "**Windows:** Extract the ZIP → add `username:password` lines to `accounts.txt` → double-click `ws-switcher.exe` and press `1`.",
+              "",
+              "**Linux:** Extract (`tar -xzf windscribe-switcher-linux-x64.tar.gz`) → add `username:password` lines to `accounts.txt` → run `./ws-switcher` and press `1`.",
+              "",
+              "*Note: Unsigned PyInstaller binaries may occasionally trigger Windows Defender false positives. You can verify `SHA256SUMS.txt` or run directly from the zero-dependency Python source.*",
+          ]
+          pathlib.Path("release/release_notes.md").write_text("\n".join(parts) + "\n", encoding="utf-8")
+          PYEOF
 
-          gh release view $tag 2>$null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag "release\windscribe-switcher-windows-x64.zip" "release\SHA256SUMS.txt" --clobber
-            gh release edit $tag --title "Windscribe Switcher $tag" --notes-file $notesFile
-          } else {
-            gh release create $tag "release\windscribe-switcher-windows-x64.zip" "release\SHA256SUMS.txt" --title "Windscribe Switcher $tag" --notes-file $notesFile
-          }
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              release/windscribe-switcher-windows-x64.zip \
+              release/windscribe-switcher-linux-x64.tar.gz \
+              release/SHA256SUMS.txt --clobber
+            gh release edit "$TAG" --title "Windscribe Switcher $TAG" --notes-file release/release_notes.md
+          else
+            gh release create "$TAG" \
+              release/windscribe-switcher-windows-x64.zip \
+              release/windscribe-switcher-linux-x64.tar.gz \
+              release/SHA256SUMS.txt \
+              --title "Windscribe Switcher $TAG" \
+              --notes-file release/release_notes.md
+          fi

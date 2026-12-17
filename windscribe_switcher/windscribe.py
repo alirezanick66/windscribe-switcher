@@ -4,23 +4,31 @@ from __future__ import annotations
 
 import ctypes
 import os
+from pathlib import Path
+import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
-from ctypes import wintypes
 from dataclasses import dataclass
-import re
 from typing import Callable, Optional
 
 from .parser import WindscribeStatus, contains_any, parse_status_output
 
 DEFAULT_WINDOWS_CLI = r"C:\Program Files\Windscribe\windscribe-cli.exe"
+DEFAULT_LINUX_CLI_PATHS: tuple[str, ...] = (
+    "/usr/bin/windscribe-cli",
+    "/usr/local/bin/windscribe-cli",
+    "/opt/windscribe/windscribe-cli",
+)
 DEFAULT_WINDSCRIBE_PROCESS = "Windscribe.exe"
+DEFAULT_LINUX_WINDSCRIBE_PROCESSES: tuple[str, ...] = ("windscribe",)
 _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 if os.name == "nt":
+    from ctypes import wintypes
     _TH32CS_SNAPPROCESS = 0x00000002
     _INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 
@@ -49,9 +57,53 @@ if os.name == "nt":
     _kernel32.CloseHandle.restype = wintypes.BOOL
 
 
+def _is_linux_process_running(
+    target_names: tuple[str, ...] = DEFAULT_LINUX_WINDSCRIBE_PROCESSES,
+    *,
+    proc_root: Path = Path("/proc"),
+) -> bool:
+    """Check Linux `/proc` for a running process matching any exact executable basename.
+
+    Intentionally matches exact process basenames (e.g. `Windscribe` / `windscribe`) and
+    ignores `windscribe-helper`, `windscribe-cli`, `windscribe-switcher`, and `ws-switcher`
+    so closing the Windscribe desktop app still pauses background checks cleanly.
+    """
+    targets = {name.lower() for name in target_names}
+    if not proc_root.is_dir():
+        return True  # Fail-open only if /proc is unavailable
+    try:
+        entries = list(proc_root.iterdir())
+    except OSError:
+        return True
+
+    for pid_dir in entries:
+        if not pid_dir.name.isdigit():
+            continue
+        try:
+            comm = (pid_dir / "comm").read_text(encoding="utf-8", errors="ignore").strip().lower()
+            if comm in targets:
+                return True
+        except OSError:
+            pass
+        try:
+            raw_cmd = (pid_dir / "cmdline").read_bytes()
+            if raw_cmd:
+                argv0 = raw_cmd.split(b"\x00", 1)[0].decode("utf-8", errors="ignore").strip()
+                if argv0:
+                    base = Path(argv0).name.lower()
+                    if base in targets:
+                        return True
+        except OSError:
+            pass
+    return False
+
+
 def is_process_running(process_name: str = DEFAULT_WINDSCRIBE_PROCESS) -> bool:
-    """Return True if a Windows process with the exact executable name is currently running."""
+    """Return True if a process with the exact executable name is currently running."""
     if os.name != "nt":
+        if sys.platform.startswith("linux"):
+            target = process_name[:-4] if process_name.lower().endswith(".exe") else process_name
+            return _is_linux_process_running((target,))
         return True
     target = process_name.lower()
     snapshot = _kernel32.CreateToolhelp32Snapshot(_TH32CS_SNAPPROCESS, 0)
@@ -160,16 +212,26 @@ def parse_locations_output(output: str) -> list[LocationEntry]:
     return entries
 
 
-def find_windscribe_cli(configured_path: Optional[str] = None) -> str:
-    """Resolve the path to windscribe-cli executable."""
+def find_windscribe_cli(
+    configured_path: Optional[str] = None,
+    *,
+    platform_name: Optional[str] = None,
+) -> str:
+    """Resolve the path to windscribe-cli executable across Windows and Linux."""
+    plat = platform_name or sys.platform
     if configured_path and os.path.isfile(configured_path):
         return configured_path
     found = shutil.which("windscribe-cli") or shutil.which("windscribe-cli.exe")
     if found:
         return found
-    if os.path.isfile(DEFAULT_WINDOWS_CLI):
-        return DEFAULT_WINDOWS_CLI
-    return configured_path or DEFAULT_WINDOWS_CLI
+    if plat.startswith("win"):
+        if os.path.isfile(DEFAULT_WINDOWS_CLI):
+            return DEFAULT_WINDOWS_CLI
+        return configured_path or DEFAULT_WINDOWS_CLI
+    for candidate in DEFAULT_LINUX_CLI_PATHS:
+        if os.path.isfile(candidate):
+            return candidate
+    return "windscribe-cli"
 
 
 class WindscribeCLI:

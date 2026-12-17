@@ -2,9 +2,9 @@
 
 [English](README.md) | **فارسی** | [简体中文](README.zh.md) | [Русский](README.ru.md)
 
-[![CI](https://github.com/alirezanick66/windscribe-switcher/actions/workflows/ci.yml/badge.svg)](https://github.com/alirezanick66/windscribe-switcher/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/alirezanick66/windscribe-switcher)](https://github.com/alirezanick66/windscribe-switcher/releases) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6.svg)](#نقشه-راه-roadmap)
+[![CI](https://github.com/alirezanick66/windscribe-switcher/actions/workflows/ci.yml/badge.svg)](https://github.com/alirezanick66/windscribe-switcher/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/alirezanick66/windscribe-switcher)](https://github.com/alirezanick66/windscribe-switcher/releases) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Platform: Windows & Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0078D6.svg)](#نقشه-راه-roadmap)
 
-ابزار پرتابل ویندوز برای **جابه‌جایی خودکار بین چند اکانت Windscribe VPN** از طریق `windscribe-cli`.
+ابزار پرتابل برای ویندوز و لینوکس جهت **جابه‌جایی خودکار بین چند اکانت Windscribe VPN** از طریق `windscribe-cli`.
 
 > [!NOTE]
 > ابزار غیررسمی و متن‌باز — بدون وابستگی به شرکت Windscribe.
@@ -18,18 +18,21 @@
 - **سوییچ خودکار بر اساس حجم:** وقتی مصرف به **`95%` یا بیشتر** برسد (قابل تنظیم)، خودکار به اکانت بعدی در `accounts.txt` سوییچ می‌کند.
 - **تشخیص خطای اکانت و لاگ‌اوت:** در صورت خطای اکانت، لاگ‌اوت یا `You are out of data` سوییچ می‌کند؛ اما روی قطعی موقت اینترنت (`Internet: Unavailable`، `SSL error` یا `No API connectivity`) سوییچ اشتباه انجام نمی‌دهد.
 - **حفظ Firewall و لوکیشن:** اگر Firewall روشن باشد با `logout on` حفظ می‌شود و پس از لاگین خودکار به سرور قبلی (یا لوکیشن و پروتکل تنظیم‌شده) وصل می‌شود.
-- **هشدار اولویت‌دار CAPTCHA:** وقتی هنگام لاگین پازل CAPTCHA ظاهر می‌شود، بعد از ۱۲ ثانیه یک نوتیفیکیشن با اولویت بالا (قابل مشاهده حتی در حالت Full-Screen) نشان می‌دهد و تا ۹۰ ثانیه منتظر می‌ماند تا بعد از حل دستی، اتصال مجدد را کامل کند.
+- **هشدار اولویت‌دار CAPTCHA:** وقتی هنگام لاگین پازل CAPTCHA ظاهر می‌شود، بعد از ۱۲ ثانیه یک نوتیفیکیشن با اولویت بالا (Toast تمام‌صفحه در ویندوز و `notify-send` با اولویت `critical` در لینوکس) نشان می‌دهد و تا ۹۰ ثانیه منتظر می‌ماند تا بعد از حل دستی، اتصال مجدد را کامل کند.
 - **ضد لوپ (Cooldown):** از سوییچ‌های تکراری بین اکانت‌های پرشده یا مشکل‌دار جلوگیری می‌کند.
-- **منوی تعاملی با دبل‌کلیک:** با دبل‌کلیک روی `ws-switcher.exe` داشبورد زنده شامل وضعیت VPN، نوار مصرف حجم، انتخاب اکانت و بخش **`[4] Settings`** (انتخاب زنده پروتکل/پورت و لوکیشن از `windscribe-cli` با امکان اتصال فوری) باز می‌شود.
-- **اجرای بی‌صدا در پس‌زمینه (هر ۱ دقیقه):** نصب یک‌دستوری در Windows Task Scheduler با فایل بدون پنجره (`ws-switcher-bg.exe`).
+- **منوی تعاملی:** با اجرای `ws-switcher.exe` (ویندوز) یا `./ws-switcher` (لینوکس) داشبورد زنده شامل وضعیت VPN، نوار مصرف حجم، انتخاب اکانت و بخش **`[4] Settings`** (انتخاب زنده پروتکل/پورت و لوکیشن از `windscribe-cli` با امکان اتصال فوری) باز می‌شود.
+- **اجرای بی‌صدا در پس‌زمینه (هر ۱ دقیقه):** نصب تک‌کلیدی با Windows Task Scheduler (`ws-switcher-bg.exe` بدون پنجره) در ویندوز، و `systemd --user` timer (با جایگزین خودکار `crontab`) در لینوکس.
 - **بررسی خواندنی آپدیت (هر ۱۲ ساعت):** نسخه جدید را از GitHub Releases چک می‌کند (یا با گزینه `[6] Check Updates` در منو) و لینک دانلود را نمایش می‌دهد — بدون دانلود یا تغییر خودکار فایل‌ها.
 
 ## پیش‌نیازها
 
-- **Windows 10 / 11 (64-bit)**
-- **Windscribe Desktop نسخه 2.25 یا بالاتر** (`C:\Program Files\Windscribe\windscribe-cli.exe`)
+- **Windows 10 / 11 (64-bit)** یا **Linux (64-bit، `glibc >= 2.35`)**
+- **Windscribe Desktop نسخه 2.25 یا بالاتر** (`C:\Program Files\Windscribe\windscribe-cli.exe` در ویندوز، یا `windscribe-cli` در لینوکس)
+- *(اختیاری در لینوکس)* بسته `libnotify` (`notify-send`) برای نمایش نوتیفیکیشن دسکتاپ
 
 ## راه‌اندازی سریع
+
+### ویندوز
 
 1. فایل `windscribe-switcher-windows-x64.zip` را از بخش [GitHub Releases](https://github.com/alirezanick66/windscribe-switcher/releases) دانلود و در یک پوشه Extract کنید.
 2. فایل `accounts.txt` را باز کنید و اکانت‌های خود را به ترتیب اولویت وارد کنید (**حتماً Username وارد کنید، نه Email**):
@@ -42,7 +45,19 @@ username3:password3
 
 3. روی **`ws-switcher.exe`** دبل‌کلیک کنید و عدد **`1`** را بزنید تا زمان‌بندی بی‌صدا (هر ۱ دقیقه) فعال شود *(یا در PowerShell دستور `.\ws-switcher.exe install-task` را اجرا کنید)*.
 
-تمام! هر زمان می‌توانید با دبل‌کلیک روی `ws-switcher.exe` منوی تعاملی را باز کنید.
+### لینوکس
+
+1. فایل `windscribe-switcher-linux-x64.tar.gz` را از [GitHub Releases](https://github.com/alirezanick66/windscribe-switcher/releases) دانلود و استخراج کنید:
+
+```bash
+mkdir -p ~/windscribe-switcher && tar -xzf windscribe-switcher-linux-x64.tar.gz -C ~/windscribe-switcher
+cd ~/windscribe-switcher
+```
+
+2. اکانت‌های خود را با فرمت `username:password` در `accounts.txt` وارد کنید (**حتماً Username، نه Email**).
+3. دستور **`./ws-switcher`** را اجرا کنید و عدد **`1`** را بزنید تا زمان‌بندی هر ۱ دقیقه (`systemd --user` یا جایگزین خودکار `crontab`) نصب شود.
+
+تمام! هر زمان می‌توانید با اجرای `ws-switcher` منوی تعاملی را باز کنید.
 
 ## تنظیمات (`settings.json`)
 
@@ -65,7 +80,7 @@ username3:password3
 - **آیا با اکانت‌های رایگان (10 GB) Windscribe هم کار می‌کند؟**
   بله؛ دقیقاً برای استفاده چنداکانتی (از جمله اکانت‌های رایگان) طراحی شده و داخل `[4] Settings → Location` لیست جداگانه **سرورهای رایگان (Free Locations)** را مستقیم از `windscribe-cli` نمایش می‌دهد.
 - **اگر اپلیکیشن Windscribe بسته باشد، برنامه خودش آن را باز می‌کند؟**
-  خیر؛ Task پس‌زمینه ابتدا بررسی می‌کند که `Windscribe.exe` باز باشد و در صورت بسته بودن، بی‌صدا رد می‌شود و هیچ‌وقت برنامه را خودکار باز نمی‌کند.
+  خیر؛ Task پس‌زمینه ابتدا بررسی می‌کند که Windscribe باز باشد (`Windscribe.exe` در ویندوز و `Windscribe` از طریق `/proc` در لینوکس — با نادیده گرفتن `windscribe-helper`) و در صورت بسته بودن، بی‌صدا رد می‌شود. *(در سرورهای لینوکسی بدون محیط گرافیکی که فقط از نسخه CLI استفاده می‌کنند، در `settings.json` مقدار `"skip_when_app_not_running": false` بگذارید.)*
 - **اگر اینترنت موقتاً قطع شود اشتباهی اکانت را عوض می‌کند؟**
   خیر؛ خطاهای موقت شبکه (`Internet: Unavailable`، `SSL error` و `No API connectivity`) نادیده گرفته می‌شوند تا لاگ‌اوت یا سوییچ اشتباه رخ ندهد.
 - **چرا هنگام سوییچ اکانت پازل CAPTCHA نمایش داده می‌شود؟**
@@ -144,8 +159,7 @@ username3:password3
 ## نقشه راه (Roadmap)
 
 - [x] **Windows** (10 / 11, 64-bit)
-- [ ] **Linux** *(به‌زودی)*
-- [ ] **macOS** *(به‌زودی)*
+- [x] **Linux** (64-bit، `systemd --user` و `cron`)
 
 ## توسعه و اجرا از سورس Python
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from typing import Optional
 
 from . import GITHUB_REPO, __version__
@@ -116,11 +117,19 @@ def cmd_logs(args: argparse.Namespace, storage: Storage) -> int:
 def cmd_test_notify(args: argparse.Namespace, storage: Storage) -> int:
     logger = storage.create_logger(verbose=True)
     urgent = bool(getattr(args, "urgent", False))
+    normal_msg = (
+        "Windows Toast notifications are working properly!"
+        if os.name == "nt"
+        else "Desktop notifications are working properly!"
+    )
+    urgent_msg = (
+        "High-priority alert (breaks through full-screen Focus Assist)!"
+        if os.name == "nt"
+        else "Critical desktop alert (for CAPTCHA / action required)!"
+    )
     ok = Notifier(enabled=True, logger=logger).send(
         "Windscribe Switcher Urgent Test" if urgent else "Windscribe Switcher Test",
-        "High-priority alert (breaks through full-screen Focus Assist)!"
-        if urgent
-        else "Windows Toast notifications are working properly!",
+        urgent_msg if urgent else normal_msg,
         urgent=urgent,
     )
     print("Notification sent." if ok else "Notification failed; check log.txt.")
@@ -174,15 +183,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_logs = sub.add_parser("logs", help="Show recent log entries")
     p_logs.add_argument("--lines", type=int, default=30, help="Number of trailing lines to show")
 
-    p_it = sub.add_parser("install-task", help="Install Windows Task Scheduler background check")
+    p_it = sub.add_parser("install-task", help="Install background auto-check task (Task Scheduler / systemd / cron)")
     p_it.add_argument("--interval", type=int, default=None, help="Interval in minutes (defaults to settings.json)")
     p_it.add_argument("--task-name", type=str, default=DEFAULT_TASK_NAME, help="Task name")
 
-    p_ut = sub.add_parser("uninstall-task", help="Remove Windows Task Scheduler background check")
+    p_ut = sub.add_parser("uninstall-task", help="Remove background auto-check task")
     p_ut.add_argument("--task-name", type=str, default=DEFAULT_TASK_NAME, help="Task name")
 
-    p_tn = sub.add_parser("test-notify", help="Send a test Windows Toast notification")
-    p_tn.add_argument("--urgent", action="store_true", help="Send high-priority alarm toast (breaks full-screen Focus Assist)")
+    p_tn = sub.add_parser("test-notify", help="Send a test desktop notification")
+    p_tn.add_argument("--urgent", action="store_true", help="Send high-priority / critical alert notification")
     sub.add_parser("check-update", help="Check GitHub Releases for a newer version (read-only)")
 
     return parser

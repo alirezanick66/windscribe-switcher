@@ -29,6 +29,13 @@ class Account:
     password: str
 
 
+def default_windscribe_cli_path() -> str:
+    """Return the default windscribe-cli path for the current OS (empty triggers PATH discovery)."""
+    if os.name == "nt":
+        return r"C:\Program Files\Windscribe\windscribe-cli.exe"
+    return ""
+
+
 @dataclass
 class Settings:
     threshold_percent: float = 95.0
@@ -45,7 +52,7 @@ class Settings:
     error_cooldown_hours: float = 6.0
     check_updates: bool = True
     update_check_interval_hours: float = 12.0
-    windscribe_cli_path: str = r"C:\Program Files\Windscribe\windscribe-cli.exe"
+    windscribe_cli_path: str = field(default_factory=default_windscribe_cli_path)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

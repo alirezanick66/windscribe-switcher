@@ -15,17 +15,27 @@ from unittest import mock
 from windscribe_switcher.config import Account, AppState, FailedAccountInfo, Settings, Storage, parse_accounts_text
 from windscribe_switcher.engine import FailoverEngine, evaluate_status
 from windscribe_switcher.menu import render_dashboard, render_settings_card, run_interactive_menu, run_settings_menu, strip_ansi
-from windscribe_switcher.notify import _build_toast_ps_script
+from windscribe_switcher.notify import Notifier, _build_linux_notify_cmd, _build_toast_ps_script, _has_linux_display_session
 from windscribe_switcher.parser import (
     classify_error_text,
     extract_connect_candidates,
     parse_data_usage,
     parse_status_output,
 )
-from windscribe_switcher.scheduler import build_task_xml, resolve_background_command
+from windscribe_switcher.scheduler import (
+    build_cron_schedule,
+    build_systemd_service,
+    build_systemd_timer,
+    build_task_xml,
+    remove_cron_entry,
+    resolve_background_command,
+    upsert_cron_entry,
+)
 from windscribe_switcher.updater import ReleaseInfo, check_for_update_if_due, is_newer_version, parse_semver
 from windscribe_switcher.windscribe import (
     CommandResult,
+    _is_linux_process_running,
+    find_windscribe_cli,
     is_process_running,
     parse_locations_output,
     parse_ports_output,
@@ -473,6 +483,27 @@ class NotifyScriptTests(unittest.TestCase):
         self.assertNotIn("ToastNotificationPriority]::High", normal_ps)
         self.assertNotIn("Windows Message Nudge.wav", normal_ps)
 
+    def test_linux_notify_send_command_and_headless_fallback(self) -> None:
+        urgent_cmd = _build_linux_notify_cmd("CAPTCHA", "Solve puzzle", urgent=True)
+        self.assertEqual(
+            urgent_cmd,
+            ["notify-send", "-a", "Windscribe Switcher", "-u", "critical", "CAPTCHA", "Solve puzzle"],
+        )
+        normal_cmd = _build_linux_notify_cmd("Switched", "Done", urgent=False)
+        self.assertEqual(
+            normal_cmd,
+            ["notify-send", "-a", "Windscribe Switcher", "-u", "normal", "Switched", "Done"],
+        )
+        self.assertTrue(_has_linux_display_session({"DISPLAY": ":0"}))
+        self.assertTrue(_has_linux_display_session({"WAYLAND_DISPLAY": "wayland-0"}))
+        self.assertFalse(_has_linux_display_session({}))
+
+        with (
+            mock.patch("windscribe_switcher.notify.sys.platform", "linux"),
+            mock.patch("windscribe_switcher.notify.shutil.which", return_value=None),
+        ):
+            self.assertFalse(Notifier(enabled=True).send("Title", "Body"))
+
 
 class MenuRenderTests(unittest.TestCase):
     def test_menu_empty_accounts_shows_warning_and_install_first(self) -> None:
@@ -703,6 +734,35 @@ class ProcessCheckTests(unittest.TestCase):
         self.assertTrue(is_process_running("explorer.exe"))
         self.assertFalse(is_process_running("definitely_not_running_windscribe_xyz.exe"))
 
+    def test_linux_proc_scanner_matches_windscribe_and_ignores_helper_and_switcher(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = Path(tmp)
+            # Background helper & our own switcher must NOT trigger a false positive
+            (proc / "101").mkdir()
+            (proc / "101" / "comm").write_text("windscribe-helper\n", encoding="utf-8")
+            (proc / "101" / "cmdline").write_bytes(b"/opt/windscribe/windscribe-helper\x00")
+            (proc / "102").mkdir()
+            (proc / "102" / "comm").write_text("ws-switcher\n", encoding="utf-8")
+            (proc / "102" / "cmdline").write_bytes(b"/home/user/ws-switcher\x00check\x00")
+            self.assertFalse(_is_linux_process_running(("windscribe",), proc_root=proc))
+
+            # Actual Windscribe desktop app process IS detected
+            (proc / "205").mkdir()
+            (proc / "205" / "comm").write_text("Windscribe\n", encoding="utf-8")
+            (proc / "205" / "cmdline").write_bytes(b"/opt/windscribe/Windscribe\x00")
+            self.assertTrue(_is_linux_process_running(("windscribe",), proc_root=proc))
+
+    def test_linux_find_windscribe_cli_ignores_windows_path(self) -> None:
+        with (
+            mock.patch("windscribe_switcher.windscribe.shutil.which", return_value="/usr/bin/windscribe-cli"),
+            mock.patch("windscribe_switcher.windscribe.os.path.isfile", return_value=False),
+        ):
+            found = find_windscribe_cli(
+                r"C:\Program Files\Windscribe\windscribe-cli.exe",
+                platform_name="linux",
+            )
+        self.assertEqual(found, "/usr/bin/windscribe-cli")
+
 
 class SchedulerXmlTests(unittest.TestCase):
     def test_build_task_xml_python_mode(self) -> None:
@@ -726,7 +786,7 @@ class SchedulerXmlTests(unittest.TestCase):
             with mock.patch.object(sys, "frozen", True, create=True), mock.patch.object(
                 sys, "executable", str(cli_exe)
             ):
-                cmd, args = resolve_background_command()
+                cmd, args = resolve_background_command(platform_name="win32")
             self.assertEqual(Path(cmd).resolve(), bg_exe.resolve())
             self.assertEqual(args, "check")
 
@@ -737,9 +797,72 @@ class SchedulerXmlTests(unittest.TestCase):
             with mock.patch.object(sys, "frozen", True, create=True), mock.patch.object(
                 sys, "executable", str(cli_exe)
             ):
-                cmd, args = resolve_background_command()
+                cmd, args = resolve_background_command(platform_name="win32")
             self.assertEqual(Path(cmd).resolve(), cli_exe.resolve())
             self.assertEqual(args, "check")
+
+    def test_resolve_background_command_linux_frozen_and_source(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            lin_bin = Path(tmp) / "ws-switcher"
+            lin_bin.write_bytes(b"")
+            with mock.patch.object(sys, "frozen", True, create=True), mock.patch.object(
+                sys, "executable", str(lin_bin)
+            ):
+                cmd, args = resolve_background_command(platform_name="linux")
+            self.assertEqual(Path(cmd).resolve(), lin_bin.resolve())
+            self.assertEqual(args, "check")
+
+        with mock.patch.object(sys, "frozen", False, create=True):
+            cmd2, args2 = resolve_background_command(platform_name="linux")
+        self.assertEqual(args2, "-m windscribe_switcher check")
+        self.assertTrue(cmd2)
+
+    def test_linux_systemd_unit_and_timer_generation(self) -> None:
+        svc = build_systemd_service(
+            command_exe="/opt/ws/ws-switcher",
+            arguments="check",
+            working_dir="/opt/ws",
+        )
+        self.assertIn("Type=oneshot", svc)
+        self.assertIn('WorkingDirectory="/opt/ws"', svc)
+        self.assertIn('ExecStart="/opt/ws/ws-switcher" check', svc)
+
+        tmr = build_systemd_timer(interval_minutes=2, service_name="windscribe-switcher.service")
+        self.assertIn("OnUnitActiveSec=2min", tmr)
+        self.assertIn("Unit=windscribe-switcher.service", tmr)
+        self.assertIn("WantedBy=timers.target", tmr)
+
+    def test_linux_crontab_upsert_and_remove_preserves_existing_jobs(self) -> None:
+        self.assertEqual(build_cron_schedule(1), "* * * * *")
+        self.assertEqual(build_cron_schedule(5), "*/5 * * * *")
+        self.assertEqual(build_cron_schedule(60), "0 * * * *")
+
+        existing = "0 3 * * * /usr/local/bin/backup.sh\n"
+        updated = upsert_cron_entry(
+            existing,
+            interval_minutes=1,
+            command_exe="/home/user/ws-switcher",
+            arguments="check",
+            working_dir="/home/user",
+        )
+        self.assertIn("/usr/local/bin/backup.sh", updated)
+        self.assertIn("* * * * * cd /home/user && /home/user/ws-switcher check >/dev/null 2>&1 # windscribe-switcher", updated)
+
+        # Updating again replaces instead of duplicating
+        updated2 = upsert_cron_entry(
+            updated,
+            interval_minutes=5,
+            command_exe="/home/user/ws-switcher",
+            arguments="check",
+            working_dir="/home/user",
+        )
+        self.assertEqual(updated2.count("# windscribe-switcher"), 1)
+        self.assertIn("*/5 * * * *", updated2)
+
+        cleaned, removed = remove_cron_entry(updated2)
+        self.assertTrue(removed)
+        self.assertIn("/usr/local/bin/backup.sh", cleaned)
+        self.assertNotIn("# windscribe-switcher", cleaned)
 
 
 class UpdaterTests(unittest.TestCase):

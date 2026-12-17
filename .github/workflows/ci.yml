@@ -28,5 +28,9 @@ jobs:
       - name: Syntax check
         run: python -m compileall -q windscribe_switcher tests entrypoint.py
 
+      - name: Shell launcher syntax check (Linux)
+        if: runner.os == 'Linux'
+        run: bash -n ws-switcher.sh
+
       - name: Run unit tests
         run: python -m unittest discover -s tests -v

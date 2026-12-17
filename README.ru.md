@@ -2,9 +2,9 @@
 
 [English](README.md) | [فارسی](README.fa.md) | [简体中文](README.zh.md) | **Русский**
 
-[![CI](https://github.com/alirezanick66/windscribe-switcher/actions/workflows/ci.yml/badge.svg)](https://github.com/alirezanick66/windscribe-switcher/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/alirezanick66/windscribe-switcher)](https://github.com/alirezanick66/windscribe-switcher/releases) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6.svg)](#дорожная-карта-roadmap)
+[![CI](https://github.com/alirezanick66/windscribe-switcher/actions/workflows/ci.yml/badge.svg)](https://github.com/alirezanick66/windscribe-switcher/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/alirezanick66/windscribe-switcher)](https://github.com/alirezanick66/windscribe-switcher/releases) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Platform: Windows & Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0078D6.svg)](#дорожная-карта-roadmap)
 
-Портативная утилита для Windows для **автоматического переключения между несколькими аккаунтами Windscribe VPN** через `windscribe-cli`.
+Портативная утилита для Windows и Linux для **автоматического переключения между несколькими аккаунтами Windscribe VPN** через `windscribe-cli`.
 
 > [!NOTE]
 > Неофициальный open-source инструмент сообщества — не связан с компанией Windscribe и не одобрен ею.
@@ -18,18 +18,21 @@
 - **Автопереключение по лимиту трафика:** автоматически переключается на следующий аккаунт из `accounts.txt`, когда расход трафика достигает **`95%`** (настраивается).
 - **Обнаружение ошибок аккаунта:** автоматически переключается при ошибках входа, неожиданном выходе из аккаунта или `You are out of data`, при этом безопасно игнорирует временные обрывы сети (`Internet: Unavailable`, `SSL error`, `No API connectivity`).
 - **Сохранение Firewall и локации:** сохраняет включённый брандмауэр Windscribe (`logout on`) и автоматически переподключается к предыдущему серверу (или заданным `location` и `protocol`).
-- **Приоритетные уведомления CAPTCHA:** если при входе Windscribe показывает пазл CAPTCHA, через 12 секунд отображается высокоприоритетное уведомление Windows (видимое даже в полноэкранном режиме) и программа ждёт до 90 секунд, чтобы после решения автоматически завершить переподключение.
+- **Приоритетные уведомления CAPTCHA:** если при входе Windscribe показывает пазл CAPTCHA, через 12 секунд отображается приоритетное уведомление (полноэкранный Toast в Windows или `critical` `notify-send` в Linux) и программа ждёт до 90 секунд, чтобы после решения автоматически завершить переподключение.
 - **Защита от зацикливания (Cooldown):** предотвращает бесконечные переключения между исчерпанными или проблемными аккаунтами.
-- **Интерактивное меню по двойному клику:** откройте `ws-switcher.exe`, чтобы увидеть статус VPN, шкалу трафика, список аккаунтов, выбор аккаунта для переключения и встроенный раздел **`[4] Settings`** (выбор протокола/порта и серверов напрямую из `windscribe-cli` с возможностью мгновенного переподключения).
-- **Тихая фоновая проверка каждую минуту:** установка задачи в Планировщик заданий Windows одной командой через фоновый бинарник без окна консоли (`ws-switcher-bg.exe`).
+- **Интерактивное меню:** запустите `ws-switcher.exe` (Windows) или `./ws-switcher` (Linux), чтобы увидеть статус VPN, шкалу трафика, список аккаунтов, выбор аккаунта для переключения и встроенный раздел **`[4] Settings`** (выбор протокола/порта и серверов напрямую из `windscribe-cli` с возможностью мгновенного переподключения).
+- **Тихая фоновая проверка каждую минуту:** установка одной кнопкой через Планировщик заданий Windows (`ws-switcher-bg.exe` без всплывающего окна) или Linux `systemd --user` timer (с автоматическим откатом на `crontab`).
 - **Безопасная проверка обновлений (только чтение):** проверяет GitHub Releases раз в 12 часов (или через `[6] Check Updates` в меню) и даёт ссылку на загрузку — файлы никогда не скачиваются и не изменяются автоматически.
 
 ## Требования
 
-- **Windows 10 / 11 (64-bit)**
-- Установленный **Windscribe Desktop 2.25+** (`C:\Program Files\Windscribe\windscribe-cli.exe`)
+- **Windows 10 / 11 (64-bit)** или **Linux (64-bit, `glibc >= 2.35`)**
+- Установленный **Windscribe Desktop 2.25+** (`C:\Program Files\Windscribe\windscribe-cli.exe` в Windows или `windscribe-cli` в Linux)
+- *(Опционально для Linux)* `notify-send` (`libnotify-bin` / `libnotify`) для системных уведомлений
 
 ## Быстрый старт
+
+### Windows
 
 1. Скачайте `windscribe-switcher-windows-x64.zip` из [GitHub Releases](https://github.com/alirezanick66/windscribe-switcher/releases) и распакуйте в любую папку.
 2. Откройте `accounts.txt` и добавьте свои аккаунты Windscribe в порядке приоритета (`username:password` — **указывайте именно имя пользователя, а не email**):
@@ -42,7 +45,19 @@ username3:password3
 
 3. Дважды кликните на **`ws-switcher.exe`** и нажмите **`1`**, чтобы установить тихую ежеминутную фоновую задачу *(или выполните `.\ws-switcher.exe install-task` в PowerShell)*.
 
-Готово! В любой момент открывайте `ws-switcher.exe` двойным кликом для интерактивного меню.
+### Linux
+
+1. Скачайте `windscribe-switcher-linux-x64.tar.gz` из [GitHub Releases](https://github.com/alirezanick66/windscribe-switcher/releases) и распакуйте:
+
+```bash
+mkdir -p ~/windscribe-switcher && tar -xzf windscribe-switcher-linux-x64.tar.gz -C ~/windscribe-switcher
+cd ~/windscribe-switcher
+```
+
+2. Добавьте строки `username:password` в `accounts.txt` (**указывайте имя пользователя, а не email**).
+3. Запустите **`./ws-switcher`** и нажмите **`1`**, чтобы установить ежеминутный фоновый таймер (`systemd --user` или автоматический откат на `crontab`).
+
+Готово! В любой момент запускайте `ws-switcher` для интерактивного меню.
 
 ## Настройки (`settings.json`)
 
@@ -65,7 +80,7 @@ username3:password3
 - **Работает ли программа с бесплатными аккаунтами Windscribe (10 ГБ)?**
   Да — утилита создана в том числе для бесплатных аккаунтов, а в `[4] Settings → Location` есть отдельный список **Free Locations**, загружаемый напрямую из `windscribe-cli`.
 - **Запустит ли программа Windscribe сама, если я закрыл приложение?**
-  Нет. Фоновая задача проверяет, запущен ли процесс `Windscribe.exe`, и если приложение закрыто — просто пропускает проверку, никогда не запуская Windscribe самовольно.
+  Нет. Фоновая задача проверяет, запущено ли приложение (`Windscribe.exe` в Windows или процесс `Windscribe` через `/proc` в Linux — игнорируя `windscribe-helper`), и пропускает проверку, если оно закрыто. *(На headless-серверах Linux с CLI-версией Windscribe без GUI укажите `"skip_when_app_not_running": false` в `settings.json`.)*
 - **Что произойдёт при временном обрыве интернета?**
   Временные сбои сети (`Internet: Unavailable`, `SSL error`, `No API connectivity`) безопасно игнорируются — программа **не** выйдет из аккаунта и не сделает ложное переключение.
 - **Почему при переключении аккаунтов Windscribe показывает CAPTCHA?**
@@ -144,8 +159,7 @@ username3:password3
 ## Дорожная карта (Roadmap)
 
 - [x] **Windows** (10 / 11, 64-bit)
-- [ ] **Linux** *(скоро)*
-- [ ] **macOS** *(скоро)*
+- [x] **Linux** (64-bit, `systemd --user` и `cron`)
 
 ## Разработка и запуск из исходников
 

@@ -307,7 +307,7 @@ def _clear_screen() -> None:
     if os.name == "nt":
         os.system("cls")
     else:
-        print("\x1b[2J\x1b[H", end="")
+        print("\x1b[2J\x1b[H", end="", flush=True)
 
 
 def _pause_for_enter() -> None:

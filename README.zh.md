@@ -2,9 +2,9 @@
 
 [English](README.md) | [فارسی](README.fa.md) | **简体中文** | [Русский](README.ru.md)
 
-[![CI](https://github.com/alirezanick66/windscribe-switcher/actions/workflows/ci.yml/badge.svg)](https://github.com/alirezanick66/windscribe-switcher/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/alirezanick66/windscribe-switcher)](https://github.com/alirezanick66/windscribe-switcher/releases) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6.svg)](#路线图-roadmap)
+[![CI](https://github.com/alirezanick66/windscribe-switcher/actions/workflows/ci.yml/badge.svg)](https://github.com/alirezanick66/windscribe-switcher/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/alirezanick66/windscribe-switcher)](https://github.com/alirezanick66/windscribe-switcher/releases) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Platform: Windows & Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0078D6.svg)](#路线图-roadmap)
 
-便携式 Windows 工具，通过 `windscribe-cli` 实现 **Windscribe VPN 多账号自动切换**。
+便携式 Windows / Linux 工具，通过 `windscribe-cli` 实现 **Windscribe VPN 多账号自动切换**。
 
 > [!NOTE]
 > 非官方开源工具 —— 与 Windscribe 官方无任何隶属关系。
@@ -18,18 +18,21 @@
 - **流量配额自动切换：** 当已用流量达到 **`95%`**（可在配置中修改）时，自动切换到 `accounts.txt` 中的下一个账号。
 - **账号异常检测：** 检测到账号登录错误、意外退出登录或 `You are out of data` 时自动切换；同时忽略临时网络中断（如 `Internet: Unavailable`、`SSL error`、`No API connectivity`）。
 - **保留防火墙与节点：** 若开启了 Windscribe 防火墙，会使用 `logout on` 保持开启状态；切换完成后自动重连至之前的节点（或配置的 `location` 与 `protocol`）。
-- **高优先级 CAPTCHA 提醒：** 登录弹出人工拼图验证码（CAPTCHA）时，程序会在 12 秒后发送高优先级 Windows 通知（全屏模式下也能弹出），并等待最多 90 秒，手动完成后自动继续重连。
+- **高优先级 CAPTCHA 提醒：** 登录弹出人工拼图验证码（CAPTCHA）时，程序会在 12 秒后发送高优先级桌面通知（Windows 全屏高优先级通知 / Linux `notify-send` `critical` 通知），并等待最多 90 秒，手动完成后自动继续重连。
 - **防频繁切换冷却（Cooldown）：** 账号流量耗尽或出错后进入冷却期，避免在失效账号之间死循环。
-- **双击交互式菜单：** 直接双击 `ws-switcher.exe` 打开实时仪表盘，展示 VPN 状态、流量进度条、账号切换选择器与内置 **`[4] Settings`**（直接从 `windscribe-cli` 选择协议/端口与节点，并支持立即重连）。
-- **静默后台检测（每 1 分钟）：** 一条命令注册 Windows 定时任务，使用无窗口程序（`ws-switcher-bg.exe`），后台运行无黑框闪烁。
+- **交互式菜单：** 在 Windows 上双击 `ws-switcher.exe`（或在 Linux 上运行 `./ws-switcher`）打开实时仪表盘，展示 VPN 状态、流量进度条、账号切换选择器与内置 **`[4] Settings`**（直接从 `windscribe-cli` 选择协议/端口与节点，并支持立即重连）。
+- **静默后台检测（每 1 分钟）：** 一键注册后台任务 —— Windows 使用无窗口任务计划程序（`ws-switcher-bg.exe`），Linux 自动使用 `systemd --user` 定时器（并在无 systemd 环境下自动回退到 `crontab`）。
 - **只读更新检查：** 每 12 小时（或在菜单中选择 `[6] Check Updates`）仅向 GitHub Releases API 发起只读查询；有新版本时通过通知提供链接由用户自行下载，绝不自动下载或替换文件。
 
 ## 环境要求
 
-- **Windows 10 / 11（64 位）**
-- 已安装 **Windscribe Desktop 2.25+**（`C:\Program Files\Windscribe\windscribe-cli.exe`）
+- **Windows 10 / 11（64 位）** 或 **Linux（64 位，`glibc >= 2.35`）**
+- 已安装 **Windscribe Desktop 2.25+**（Windows：`C:\Program Files\Windscribe\windscribe-cli.exe`；Linux：`windscribe-cli`）
+- *（Linux 可选）* 安装 `notify-send`（`libnotify-bin` / `libnotify`）以接收桌面通知
 
 ## 快速开始
+
+### Windows
 
 1. 前往 [GitHub Releases](https://github.com/alirezanick66/windscribe-switcher/releases) 下载 `windscribe-switcher-windows-x64.zip` 并解压到任意目录。
 2. 打开 `accounts.txt`，按优先级填入账号（格式为 `username:password` —— **请填写用户名，不要填写邮箱**）：
@@ -42,7 +45,19 @@ username3:password3
 
 3. 双击 **`ws-switcher.exe`** 并按 **`1`** 安装每 1 分钟的静默后台任务 *(或在 PowerShell 中运行 `.\ws-switcher.exe install-task`)*。
 
-完成！随时双击 `ws-switcher.exe` 打开交互式菜单。
+### Linux
+
+1. 前往 [GitHub Releases](https://github.com/alirezanick66/windscribe-switcher/releases) 下载 `windscribe-switcher-linux-x64.tar.gz` 并解压：
+
+```bash
+mkdir -p ~/windscribe-switcher && tar -xzf windscribe-switcher-linux-x64.tar.gz -C ~/windscribe-switcher
+cd ~/windscribe-switcher
+```
+
+2. 编辑 `accounts.txt`，按 `username:password` 格式填入账号（**请填写用户名，不要填写邮箱**）。
+3. 运行 **`./ws-switcher`** 并按 **`1`** 安装每 1 分钟的后台定时任务（自动使用 `systemd --user`，无 systemd 时自动回退到 `crontab`）。
+
+完成！随时打开 `ws-switcher` 即可进入交互式菜单。
 
 ## 配置说明（`settings.json`）
 
@@ -65,7 +80,7 @@ username3:password3
 - **支持 Windscribe 免费版（10 GB）账号吗？**
   支持，专为多账号场景（含免费版）设计；`[4] Settings → Location` 内置独立的 **Free Locations** 免费节点列表，直接读取自 `windscribe-cli`。
 - **如果我关闭了 Windscribe 客户端，后台任务会自动启动它吗？**
-  不会。后台任务会先检测 `Windscribe.exe` 是否正在运行，未运行时直接静默跳过，绝不会擅自打开客户端。
+  不会。后台任务会先检测 Windscribe 客户端是否正在运行（Windows 检测 `Windscribe.exe`，Linux 通过 `/proc` 检测 `Windscribe` 并忽略后台 `windscribe-helper`），未运行时直接静默跳过。*（若在无桌面环境的 Linux 服务器仅使用 CLI 版 Windscribe，请在 `settings.json` 中设置 `"skip_when_app_not_running": false`。）*
 - **网络临时断线时会被误判并切换账号吗？**
   不会。临时网络异常（`Internet: Unavailable`、`SSL error`、`No API connectivity`）会被安全忽略，不会退出登录或错误切换。
 - **为什么切换账号时会出现 CAPTCHA 拼图验证码？**
@@ -144,8 +159,7 @@ username3:password3
 ## 路线图 (Roadmap)
 
 - [x] **Windows**（10 / 11，64 位）
-- [ ] **Linux** *(即将推出)*
-- [ ] **macOS** *(即将推出)*
+- [x] **Linux**（64 位，`systemd --user` 与 `cron`）
 
 ## 开发者与源码运行
 

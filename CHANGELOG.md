@@ -2,6 +2,13 @@
 
 All notable changes to **Windscribe Switcher** will be documented in this file.
 
+## [1.2.0] - 2026-12-17
+- **Full Linux (64-bit) Support:** Added portable `windscribe-switcher-linux-x64.tar.gz` release builds (compiled on Ubuntu 22.04 for broad `glibc >= 2.35` distro compatibility) plus `./ws-switcher.sh` for running directly from Python source.
+- **Linux CLI Discovery & `/proc` App Detection:** Automatically discovers `windscribe-cli` from `PATH`, `/usr/bin/windscribe-cli`, or `/opt/windscribe/windscribe-cli`, and checks `/proc` for `Windscribe` (ignoring `windscribe-helper` so closing the desktop app pauses checks just like Windows).
+- **Linux Background Scheduling (`systemd --user` + `crontab` Fallback):** `install-task`, `uninstall-task`, and `status` now manage native `systemd --user` timers automatically and fall back cleanly to user `crontab` on non-systemd setups (e.g., WSL or minimal distros).
+- **Linux Desktop Notifications (`notify-send`):** Sends native `libnotify` notifications (`-u critical` for CAPTCHA / action-required alerts) with silent log-only fallback on headless servers.
+- **Unified Multi-Platform Releases:** GitHub Actions now builds both Windows ZIP and Linux `.tar.gz` archives in parallel with a single combined `SHA256SUMS.txt`.
+
 ## [1.1.0] - 2026-12-16
 - **One-Key Open Releases in Browser:** Added `[1] Open in browser` directly inside `[6] Check Updates` so users can launch the GitHub Releases page in their default browser without copy-pasting.
 - **Expanded & Deduplicated Trilingual FAQ (`EN`, `FA`, `ZH-CN`):** Consolidated security/privacy/SmartScreen answers into `FAQ`, added unlimited accounts, Windscribe Free (10 GB) support, closed-app & network-drop safety, normal login CAPTCHA verification, and update checks.
