@@ -26,7 +26,7 @@
 
 ## 环境要求
 
-- **Windows 10 / 11（64 位）** 或 **Linux（64 位，`glibc >= 2.35`）**
+- **Windows 10 / 11（64 位）** 或 **Linux（64 位：Ubuntu 22.04+、Debian 12+、Fedora、Arch、Mint、Pop!_OS、openSUSE）**
 - 已安装 **Windscribe Desktop 2.25+**（Windows：`C:\Program Files\Windscribe\windscribe-cli.exe`；Linux：`windscribe-cli`）
 - *（Linux 可选）* 安装 `notify-send`（`libnotify-bin` / `libnotify`）以接收桌面通知
 

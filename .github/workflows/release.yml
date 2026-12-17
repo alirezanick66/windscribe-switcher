@@ -185,7 +185,7 @@ jobs:
           parts += [
               "### Downloads",
               "- **`windscribe-switcher-windows-x64.zip`** — Windows 10/11 portable (`ws-switcher.exe`, windowless `ws-switcher-bg.exe`, `accounts.txt`, `settings.json`)",
-              "- **`windscribe-switcher-linux-x64.tar.gz`** — Linux 64-bit portable (`ws-switcher`, `accounts.txt`, `settings.json`; `glibc >= 2.35`)",
+              "- **`windscribe-switcher-linux-x64.tar.gz`** — Linux 64-bit portable (`ws-switcher`, `accounts.txt`, `settings.json`; Ubuntu 22.04+, Debian 12+, Fedora, Arch, Mint, etc.)",
               "- **`SHA256SUMS.txt`** — verifiable SHA-256 checksums for all archives",
               "",
               "### Quick Start",

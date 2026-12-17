@@ -26,7 +26,7 @@
 
 ## پیش‌نیازها
 
-- **Windows 10 / 11 (64-bit)** یا **Linux (64-bit، `glibc >= 2.35`)**
+- **Windows 10 / 11 (64-bit)** یا **Linux (64-bit: اوبونتو 22.04+، دبیان 12+، فدورا، آرچ، مینت، Pop!_OS و openSUSE)**
 - **Windscribe Desktop نسخه 2.25 یا بالاتر** (`C:\Program Files\Windscribe\windscribe-cli.exe` در ویندوز، یا `windscribe-cli` در لینوکس)
 - *(اختیاری در لینوکس)* بسته `libnotify` (`notify-send`) برای نمایش نوتیفیکیشن دسکتاپ
 

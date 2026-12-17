@@ -26,7 +26,7 @@ Portable Windows & Linux tool for **automatically switching between multiple Win
 
 ## Prerequisites
 
-- **Windows 10 / 11 (64-bit)** or **Linux (64-bit, `glibc >= 2.35`)**
+- **Windows 10 / 11 (64-bit)** or **Linux (64-bit: Ubuntu 22.04+, Debian 12+, Fedora, Arch, Mint, Pop!_OS, openSUSE)**
 - **Windscribe Desktop 2.25+** installed (`C:\Program Files\Windscribe\windscribe-cli.exe` on Windows, or `windscribe-cli` on Linux)
 - *(Linux optional)* `notify-send` (`libnotify-bin` / `libnotify`) for desktop notifications
 

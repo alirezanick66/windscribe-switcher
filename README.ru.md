@@ -26,7 +26,7 @@
 
 ## Требования
 
-- **Windows 10 / 11 (64-bit)** или **Linux (64-bit, `glibc >= 2.35`)**
+- **Windows 10 / 11 (64-bit)** или **Linux (64-bit: Ubuntu 22.04+, Debian 12+, Fedora, Arch, Mint, Pop!_OS, openSUSE)**
 - Установленный **Windscribe Desktop 2.25+** (`C:\Program Files\Windscribe\windscribe-cli.exe` в Windows или `windscribe-cli` в Linux)
 - *(Опционально для Linux)* `notify-send` (`libnotify-bin` / `libnotify`) для системных уведомлений
 
